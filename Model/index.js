@@ -1,0 +1,9 @@
+export { Utilisateur } from "./Utilisateur.js";
+export { TypeTournois } from "./TypeTournois.js";
+export { Tournois } from "./Tournois.js";
+export { Place } from "./Place.js";
+export { Creer } from "./Creer.js";
+export { Participe } from "./Participe.js";
+export { Gagner } from "./Gagner.js";
+export { Depot } from "./Depot.js";
+export { Retrait } from "./Retrait.js";

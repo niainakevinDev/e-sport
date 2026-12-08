@@ -1,0 +1,109 @@
+// créer base de donées : 
+CREATE DATABASE esportDb;
+
+
+CREATE TABLE utilisateur (
+    id_user INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nom_user VARCHAR(50) UNIQUE NOT NULL,
+    mdp_user VARCHAR(255) NOT NULL,
+    role_user VARCHAR(20) NOT NULL DEFAULT 'joueur'
+        CHECK (role_user IN ('joueur', 'admin', 'createur1', 'createur2')),
+    email_user VARCHAR(100) UNIQUE NOT NULL,
+    est_inscrit BOOLEAN NOT NULL DEFAULT TRUE,
+    solde_user NUMERIC(10,2) NOT NULL DEFAULT 0
+        CHECK (solde_user >= 0)
+);
+CREATE TABLE type_tournois (
+    id_type INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    libelle_type VARCHAR(10) UNIQUE NOT NULL,
+    frais_creation NUMERIC(10,2) NOT NULL
+        CHECK (frais_creation >= 5),
+    minimum_frais_participation NUMERIC(10,2) NOT NULL
+        CHECK (minimum_frais_participation >= 1),
+    maximum_frais_participation NUMERIC(10,2) NOT NULL,
+    CHECK (
+        maximum_frais_participation >= minimum_frais_participation
+    )
+);
+CREATE TABLE tournois (
+    id_tournois INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    date_et_heure TIMESTAMP NOT NULL,
+    frais_participation NUMERIC(10,2) NOT NULL
+        CHECK (frais_participation >= 0),
+    id_type INTEGER NOT NULL,
+
+    CONSTRAINT fk_type_tournois
+        FOREIGN KEY (id_type)
+        REFERENCES type_tournois(id_type)
+);
+CREATE TABLE place (
+    id_place INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    libelle_place VARCHAR(10) UNIQUE NOT NULL,
+    pourcentage_gain NUMERIC(5,2) NOT NULL
+        CHECK (pourcentage_gain > 0 AND pourcentage_gain <= 1)
+);
+CREATE TABLE creer (
+    id_tournois INTEGER PRIMARY KEY,
+    date_creation DATE NOT NULL DEFAULT CURRENT_DATE,
+    heure_creation TIME NOT NULL DEFAULT CURRENT_TIME,
+    id_user INTEGER NOT NULL,
+
+    FOREIGN KEY (id_tournois)
+        REFERENCES tournois(id_tournois),
+
+    FOREIGN KEY (id_user)
+        REFERENCES utilisateur(id_user)
+);
+CREATE TABLE participe (
+    id_user INTEGER NOT NULL,
+    id_tournois INTEGER NOT NULL,
+    id_jeux_ff VARCHAR(20) NOT NULL,
+
+    PRIMARY KEY (id_user, id_tournois),
+
+    UNIQUE (id_tournois, id_jeux_ff),
+
+    FOREIGN KEY (id_user)
+        REFERENCES utilisateur(id_user),
+
+    FOREIGN KEY (id_tournois)
+        REFERENCES tournois(id_tournois)
+);
+CREATE TABLE gagner (
+    id_user INTEGER NOT NULL,
+    id_tournois INTEGER NOT NULL,
+    id_place INTEGER NOT NULL,
+
+    PRIMARY KEY (id_tournois, id_place),
+
+    FOREIGN KEY (id_user, id_tournois)
+        REFERENCES participe(id_user, id_tournois),
+
+    FOREIGN KEY (id_place)
+        REFERENCES place(id_place)
+);
+CREATE TABLE depot (
+    id_depot INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    reference_depot VARCHAR(100) UNIQUE NOT NULL,
+    montant_depot NUMERIC(10,2) NOT NULL
+        CHECK (montant_depot > 0),
+    date_depot DATE NOT NULL DEFAULT CURRENT_DATE,
+    heure_depot TIME NOT NULL DEFAULT CURRENT_TIME,
+    est_valide BOOLEAN NOT NULL DEFAULT FALSE,
+    id_user INTEGER NOT NULL,
+
+    FOREIGN KEY (id_user)
+        REFERENCES utilisateur(id_user)
+);
+CREATE TABLE retrait (
+    id_retrait INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    date_retrait DATE NOT NULL DEFAULT CURRENT_DATE,
+    heure_retrait TIME NOT NULL DEFAULT CURRENT_TIME,
+    solde_retrait NUMERIC(10,2) NOT NULL
+        CHECK (solde_retrait > 0),
+    est_effectue BOOLEAN NOT NULL DEFAULT FALSE,
+    id_user INTEGER NOT NULL,
+
+    FOREIGN KEY (id_user)
+        REFERENCES utilisateur(id_user)
+);
