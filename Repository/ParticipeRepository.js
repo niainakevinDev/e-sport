@@ -31,32 +31,31 @@ export class ParticipeRepository {
     }
 
     async ParticipantsDuTournois(idTournois) {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query(
-                `SELECT p.*, u.nom_user
-                 FROM participe p
-                 JOIN utilisateur u ON u.id_user = p.id_user
-                 WHERE p.id_tournois = $1`,
-                [idTournois]
-            );
-            return rows.map((row) => this.#creerModele(row));
-        } catch (error) {
-            console.error("Erreur ParticipantsDuTournois:", error.message);
-            throw error;
-        }
+    try {
+        const connexion = await this.#ConnexionBd.Connect();
+        const { rows } = await connexion.query(
+            `SELECT id_user, id_tournois, id_jeux_ff
+             FROM participe
+             WHERE id_tournois = $1`,
+            [idTournois]
+        );
+        return rows.map((row) => this.#creerModele(row));
+    } catch (error) {
+        console.error("Erreur ParticipantsDuTournois:", error.message);
+        throw error;
     }
+}
 
-    async NouveauParticipant(participation) {
+    async NouveauParticipant(participan) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
             const { rowCount } = await connexion.query(
                 `INSERT INTO participe (id_user, id_tournois, id_jeux_ff)
                  VALUES ($1, $2, $3)`,
                 [
-                    participation.getIdUser(),
-                    participation.getIdTournois(),
-                    participation.getIdJeuxFf()
+                    participan.getIdUser(),
+                    participan.getIdTournois(),
+                    participan.getIdJeuxFf()
                 ]
             );
             return rowCount > 0;
@@ -66,14 +65,13 @@ export class ParticipeRepository {
         }
     }
 
-    async UpdateParticipant(idUser, idTournois, champs) {
+    async UpdateParticipant(idJeuxff) {
         try {
-            if (!Object.hasOwn(champs, "id_jeux_ff")) return false;
             const connexion = await this.#ConnexionBd.Connect();
             const { rowCount } = await connexion.query(
                 `UPDATE participe SET id_jeux_ff = $1
                  WHERE id_user = $2 AND id_tournois = $3`,
-                [champs.id_jeux_ff, idUser, idTournois]
+                [idJeuxff, idUser, idTournois]
             );
             return rowCount > 0;
         } catch (error) {

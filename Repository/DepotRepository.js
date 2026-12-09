@@ -14,7 +14,19 @@ export class DepotRepository {
             throw error;
         }
     }
-
+    async ValideUnDepot(idDepot) {
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            const { rowCount } = await connexion.query(
+                "UPDATE depot SET est_valide = TRUE WHERE id_depot = $1",
+                [idDepot]
+            );
+            return rowCount > 0;
+        } catch (error) {
+            console.error("Erreur ValideUnDepot:", error.message);
+            throw error;
+        }
+    }
     async getDepotById(idDepot) {
         try {
             const connexion = await this.#ConnexionBd.Connect();

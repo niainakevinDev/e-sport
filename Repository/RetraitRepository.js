@@ -86,6 +86,22 @@ export class RetraitRepository {
             throw error;
         }
     }
+    async rechercheRetraitParPseudoUtilisateur (pseudo) {
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            const { rows } = await connexion.query(
+                `SELECT r.* FROM retrait r
+                 JOIN utilisateur u ON r.id_user = u.id_user
+                 WHERE u.pseudo = $1
+                 ORDER BY r.date_retrait DESC, r.heure_retrait DESC`,
+                [pseudo]
+            );
+            return rows.map((row) => this.#creerModele(row));
+        } catch (error) {
+            console.error("Erreur rechercheRetraitParPseudoUtilisateur:", error.message);
+            throw error;
+        }
+    }
 
     #creerModele(row) {
         return new Retrait(

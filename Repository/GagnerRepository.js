@@ -15,38 +15,36 @@ export class GagnerRepository {
         }
     }
 
-    async getGain(idTournois, idPlace) {
+    async getUserGagnant(idTournois, idPlace) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
             const { rows } = await connexion.query(
-                `SELECT * FROM gagner
+                `SELECT id_user FROM gagner
                  WHERE id_tournois = $1 AND id_place = $2`,
                 [idTournois, idPlace]
             );
             return rows.length ? this.#creerModele(rows[0]) : null;
         } catch (error) {
-            console.error("Erreur getGain:", error.message);
+            console.error("Erreur getUserGagnant:", error.message);
             throw error;
         }
     }
 
-    async GagnantsDuTournois(idTournois) {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query(
-                `SELECT g.*, u.nom_user, p.libelle_place
-                 FROM gagner g
-                 JOIN utilisateur u ON u.id_user = g.id_user
-                 JOIN place p ON p.id_place = g.id_place
-                 WHERE g.id_tournois = $1`,
-                [idTournois]
-            );
-            return rows.map((row) => this.#creerModele(row));
-        } catch (error) {
-            console.error("Erreur GagnantsDuTournois:", error.message);
-            throw error;
-        }
+    async TousGagnantsDuTournois(idTournois) {
+    try {
+        const connexion = await this.#ConnexionBd.Connect();
+        const { rows } = await connexion.query(
+            `SELECT g.id_user, g.id_place
+             FROM gagner g
+             WHERE g.id_tournois = $1`,
+            [idTournois]
+        );
+        return rows; // Ex: [{ id_user: 1, id_place: 2 }, { id_user: 4, id_place: 1 }]
+    } catch (error) {
+        console.error("Erreur GagnantsDuTournois:", error.message);
+        throw error;
     }
+}
 
     async NouveauGagnant(gagnant) {
         try {
