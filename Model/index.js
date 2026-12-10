@@ -7,3 +7,4 @@ export { Participe } from "./Participe.js";
 export { Gagner } from "./Gagner.js";
 export { Depot } from "./Depot.js";
 export { Retrait } from "./Retrait.js";
+export { Transacteur } from "./Transacteur.js";
