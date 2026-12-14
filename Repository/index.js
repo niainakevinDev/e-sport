@@ -8,3 +8,6 @@ export { ParticipeRepository } from "./ParticipeRepository.js";
 export { GagnerRepository } from "./GagnerRepository.js";
 export { DepotRepository } from "./DepotRepository.js";
 export { RetraitRepository } from "./RetraitRepository.js";
+export { TransacteurRepository, ComptePlateformeRepository } from "./TransacteurRepository.js";
+export { LivreCompteRepository } from "./LivreCompteRepository.js";
+export { ParametreRepository } from "./ParametreRepository.js";

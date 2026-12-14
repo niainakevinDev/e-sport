@@ -1,22 +1,22 @@
 export class TypeTournois {
     #id_type;
-    #libelle_type;
+    #libelle;
     #frais_creation;
-    #minimum_frais_participation;
-    #maximum_frais_participation;
+    #frais_part_min;
+    #frais_part_max;
 
     constructor(
         id_type = null,
-        libelle_type = null,
+        libelle = null,
         frais_creation = null,
-        minimum_frais_participation = null,
-        maximum_frais_participation = null
+        frais_part_min = null,
+        frais_part_max = null
     ) {
         this.#id_type = id_type;
-        this.#libelle_type = libelle_type;
+        this.#libelle = libelle;
         this.#frais_creation = frais_creation;
-        this.#minimum_frais_participation = minimum_frais_participation;
-        this.#maximum_frais_participation = maximum_frais_participation;
+        this.#frais_part_min = frais_part_min;
+        this.#frais_part_max = frais_part_max;
     }
 
     getIdType() {
@@ -28,11 +28,11 @@ export class TypeTournois {
     }
 
     getLibelleType() {
-        return this.#libelle_type;
+        return this.#libelle;
     }
 
     setLibelleType(value) {
-        this.#libelle_type = value;
+        this.#libelle = value;
     }
 
     getFraisCreation() {
@@ -44,18 +44,25 @@ export class TypeTournois {
     }
 
     getMinimumFraisParticipation() {
-        return this.#minimum_frais_participation;
+        return this.#frais_part_min;
     }
 
     setMinimumFraisParticipation(value) {
-        this.#minimum_frais_participation = value;
+        this.#frais_part_min = value;
     }
 
     getMaximumFraisParticipation() {
-        return this.#maximum_frais_participation;
+        return this.#frais_part_max;
     }
 
     setMaximumFraisParticipation(value) {
-        this.#maximum_frais_participation = value;
+        this.#frais_part_max = value;
     }
+
+    getFraisPartMin() { return this.#frais_part_min; }
+    setFraisPartMin(value) { this.#frais_part_min = value; }
+    getFraisPartMax() { return this.#frais_part_max; }
+    setFraisPartMax(value) { this.#frais_part_max = value; }
+    getLibelle() { return this.#libelle; }
+    setLibelle(value) { this.#libelle = value; }
 }

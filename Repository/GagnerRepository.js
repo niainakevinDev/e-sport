@@ -7,7 +7,9 @@ export class GagnerRepository {
     async TousLesGagnants() {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query("SELECT * FROM gagner");
+            const { rows } = await connexion.query(
+                "SELECT * FROM participe WHERE id_place IS NOT NULL ORDER BY id_tournoi, id_place"
+            );
             return rows.map((row) => this.#creerModele(row));
         } catch (error) {
             console.error("Erreur TousLesGagnants:", error.message);
@@ -15,13 +17,13 @@ export class GagnerRepository {
         }
     }
 
-    async getUserGagnant(idTournois, idPlace) {
+    async getUserGagnant(idTournoi, idPlace) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
             const { rows } = await connexion.query(
-                `SELECT id_user FROM gagner
-                 WHERE id_tournois = $1 AND id_place = $2`,
-                [idTournois, idPlace]
+                `SELECT * FROM participe
+                 WHERE id_tournoi = $1 AND id_place = $2`,
+                [idTournoi, idPlace]
             );
             return rows.length ? this.#creerModele(rows[0]) : null;
         } catch (error) {
@@ -30,62 +32,79 @@ export class GagnerRepository {
         }
     }
 
-    async TousGagnantsDuTournois(idTournois) {
-    try {
-        const connexion = await this.#ConnexionBd.Connect();
-        const { rows } = await connexion.query(
-            `SELECT g.id_user, g.id_place
-             FROM gagner g
-             WHERE g.id_tournois = $1`,
-            [idTournois]
-        );
-        return rows; // Ex: [{ id_user: 1, id_place: 2 }, { id_user: 4, id_place: 1 }]
-    } catch (error) {
-        console.error("Erreur GagnantsDuTournois:", error.message);
-        throw error;
-    }
-}
-
-    async NouveauGagnant(gagnant) {
+    async TousGagnantsDuTournois(idTournoi) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rowCount } = await connexion.query(
-                "INSERT INTO gagner (id_user, id_tournois, id_place) VALUES ($1, $2, $3)",
-                [
-                    gagnant.getIdUser(),
-                    gagnant.getIdTournois(),
-                    gagnant.getIdPlace()
-                ]
+            const { rows } = await connexion.query(
+                `SELECT id_user, id_tournoi, id_place, gain_aurea
+                 FROM participe
+                 WHERE id_tournoi = $1 AND id_place IS NOT NULL
+                 ORDER BY id_place`,
+                [idTournoi]
             );
-            return rowCount > 0;
+            return rows;
         } catch (error) {
-            console.error("Erreur NouveauGagnant:", error.message);
+            console.error("Erreur GagnantsDuTournois:", error.message);
             throw error;
         }
     }
 
-    async UpdateGagnant(idTournois, idPlace, champs) {
+    async NouveauGagnant(gagnant) {
+        return this.AttribuerPlace(
+            gagnant.getIdTournois(),
+            gagnant.getIdUser(),
+            gagnant.getIdPlace()
+        );
+    }
+
+    async AttribuerPlace(idTournoi, idUser, idPlace) {
         try {
-            if (!Object.hasOwn(champs, "id_user")) return false;
             const connexion = await this.#ConnexionBd.Connect();
-            const { rowCount } = await connexion.query(
-                `UPDATE gagner SET id_user = $1
-                 WHERE id_tournois = $2 AND id_place = $3`,
-                [champs.id_user, idTournois, idPlace]
+            await connexion.query(
+                "SELECT attribuer_place($1, $2, $3)",
+                [idTournoi, idUser, idPlace]
             );
-            return rowCount > 0;
+            return true;
         } catch (error) {
+            console.error("Erreur AttribuerPlace:", error.message);
+            throw error;
+        }
+    }
+
+    async UpdateGagnant(idTournoi, idPlace, champs) {
+        if (!Object.hasOwn(champs, "id_user")) return false;
+        const connexion = await this.#ConnexionBd.Connect();
+        try {
+            await connexion.query("BEGIN");
+            const { rowCount } = await connexion.query(
+                `UPDATE participe SET id_place = NULL
+                 WHERE id_tournoi = $1 AND id_place = $2`,
+                [idTournoi, idPlace]
+            );
+            if (!rowCount) {
+                await connexion.query("ROLLBACK");
+                return false;
+            }
+            await connexion.query(
+                "SELECT attribuer_place($1, $2, $3)",
+                [idTournoi, champs.id_user, idPlace]
+            );
+            await connexion.query("COMMIT");
+            return true;
+        } catch (error) {
+            await connexion.query("ROLLBACK");
             console.error("Erreur UpdateGagnant:", error.message);
             throw error;
         }
     }
 
-    async DeleteGagnant(idTournois, idPlace) {
+    async DeleteGagnant(idTournoi, idPlace) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
             const { rowCount } = await connexion.query(
-                "DELETE FROM gagner WHERE id_tournois = $1 AND id_place = $2",
-                [idTournois, idPlace]
+                `UPDATE participe SET id_place = NULL
+                 WHERE id_tournoi = $1 AND id_place = $2`,
+                [idTournoi, idPlace]
             );
             return rowCount > 0;
         } catch (error) {
@@ -95,6 +114,12 @@ export class GagnerRepository {
     }
 
     #creerModele(row) {
-        return new Gagner(row.id_user, row.id_tournois, row.id_place);
+        return new Gagner(
+            row.id_user,
+            row.id_tournoi,
+            row.id_place,
+            row.gain_aurea,
+            row.created_at
+        );
     }
 }

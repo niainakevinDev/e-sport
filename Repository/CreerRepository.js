@@ -7,7 +7,9 @@ export class CreerRepository {
     async TousLesTournoisCreer() {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query("SELECT * FROM creer");
+            const { rows } = await connexion.query(
+                "SELECT id_tournoi, id_createur, created_at FROM tournoi ORDER BY created_at DESC"
+            );
             return rows.map((row) => this.#creerModele(row));
         } catch (error) {
             console.error("Erreur TousLesTournoisCreer:", error.message);
@@ -15,12 +17,13 @@ export class CreerRepository {
         }
     }
 
-    async getTournoisCreer(idTournois) {
+    async getTournoisCreer(idTournoi) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
             const { rows } = await connexion.query(
-                "SELECT * FROM creer WHERE id_tournois = $1",
-                [idTournois]
+                `SELECT id_tournoi, id_createur, created_at
+                 FROM tournoi WHERE id_tournoi = $1`,
+                [idTournoi]
             );
             return rows.length ? this.#creerModele(rows[0]) : null;
         } catch (error) {
@@ -29,67 +32,21 @@ export class CreerRepository {
         }
     }
 
-    async NouveauTournois(creer) {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const { rowCount } = await connexion.query(
-                "INSERT INTO creer (id_tournois, id_user) VALUES ($1, $2)",
-                [creer.getIdTournois(), creer.getIdUser()]
-            );
-            return rowCount > 0;
-        } catch (error) {
-            console.error("Erreur NouveauTournois:", error.message);
-            throw error;
-        }
+    async NouveauTournois() {
+        throw new Error(
+            "La création passe par TournoisRepository.NouveauTournois et creer_tournoi()."
+        );
     }
 
-    async UpdateTournoisCreer(idTournois, champs) {
-        try {
-            const colonnes = {
-                date_creation: "date_creation",
-                heure_creation: "heure_creation",
-                id_user: "id_user"
-            };
-            const modifications = Object.entries(colonnes)
-                .filter(([cle]) => Object.hasOwn(champs, cle));
-            if (!modifications.length) return false;
-
-            const connexion = await this.#ConnexionBd.Connect();
-            const affectations = modifications
-                .map(([, colonne], index) => `${colonne} = $${index + 1}`)
-                .join(", ");
-            const valeurs = modifications.map(([cle]) => champs[cle]);
-            const { rowCount } = await connexion.query(
-                `UPDATE creer SET ${affectations} WHERE id_tournois = $${valeurs.length + 1}`,
-                [...valeurs, idTournois]
-            );
-            return rowCount > 0;
-        } catch (error) {
-            console.error("Erreur UpdateTournoisCreer:", error.message);
-            throw error;
-        }
+    async UpdateTournoisCreer() {
+        throw new Error("Le créateur et la date de création d'un tournoi sont immuables.");
     }
 
-    async DeleteTournoisCreer(idTournois) {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const { rowCount } = await connexion.query(
-                "DELETE FROM creer WHERE id_tournois = $1",
-                [idTournois]
-            );
-            return rowCount > 0;
-        } catch (error) {
-            console.error("Erreur DeleteTournoisCreer:", error.message);
-            throw error;
-        }
+    async DeleteTournoisCreer() {
+        throw new Error("La relation créateur-tournoi ne peut pas être supprimée séparément.");
     }
 
     #creerModele(row) {
-        return new Creer(
-            row.id_tournois,
-            row.date_creation,
-            row.heure_creation,
-            row.id_user
-        );
+        return new Creer(row.id_tournoi, row.id_createur, row.created_at);
     }
 }

@@ -1,50 +1,23 @@
 export class Creer {
-    #id_tournois;
-    #date_creation;
-    #heure_creation;
-    #id_user;
+    #id_tournoi;
+    #id_createur;
+    #created_at;
 
-    constructor(
-        id_tournois = null,
-        date_creation = null,
-        heure_creation = null,
-        id_user = null
-    ) {
-        this.#id_tournois = id_tournois;
-        this.#date_creation = date_creation;
-        this.#heure_creation = heure_creation;
-        this.#id_user = id_user;
+    constructor(id_tournoi = null, id_createur = null, created_at = null) {
+        this.#id_tournoi = id_tournoi;
+        this.#id_createur = id_createur;
+        this.#created_at = created_at;
     }
 
-    getIdTournois() {
-        return this.#id_tournois;
-    }
+    getIdTournoi() { return this.#id_tournoi; }
+    setIdTournoi(value) { this.#id_tournoi = value; }
+    getIdCreateur() { return this.#id_createur; }
+    setIdCreateur(value) { this.#id_createur = value; }
+    getCreatedAt() { return this.#created_at; }
+    setCreatedAt(value) { this.#created_at = value; }
 
-    setIdTournois(value) {
-        this.#id_tournois = value;
-    }
-
-    getDateCreation() {
-        return this.#date_creation;
-    }
-
-    setDateCreation(value) {
-        this.#date_creation = value;
-    }
-
-    getHeureCreation() {
-        return this.#heure_creation;
-    }
-
-    setHeureCreation(value) {
-        this.#heure_creation = value;
-    }
-
-    getIdUser() {
-        return this.#id_user;
-    }
-
-    setIdUser(value) {
-        this.#id_user = value;
-    }
+    getIdTournois() { return this.#id_tournoi; }
+    setIdTournois(value) { this.#id_tournoi = value; }
+    getIdUser() { return this.#id_createur; }
+    setIdUser(value) { this.#id_createur = value; }
 }

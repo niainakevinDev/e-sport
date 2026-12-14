@@ -1,113 +1,126 @@
-import {Transacteur} from "../Model/index.js";
-import {ConnexionBd} from "../ConnexionBd/ConnexionBd.js";
+import { Transacteur } from "../Model/Transacteur.js";
+import { ConnexionBd } from "../ConnexionBd/ConnexionBd.js";
 
 export class TransacteurRepository {
     #ConnexionBd = new ConnexionBd();
 
     async TousLesTransacteurs() {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query("SELECT * FROM transacteur");
-            return rows.map((row) => creerModele(row));
-        } catch (error) {
-            console.error("Erreur TousLesTransacteurs:", error.message);
-            return null;
-        }
-    }
-    async supprimerTransacteur(idTransacteur) {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const row = await connexion.query(
-                "DELETE FROM transacteur WHERE id_transacteur = $1",
-                [idTransacteur]
-            );
-            return row.rowCount > 0;
-        } catch (error) {
-            console.error("Erreur supprimerTransacteur:", error.message);
-            return false;
-        }
-    }
-    async NouveauTransacteur(transacteur) {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();    
-        const row = await connexion.query(
-            "INSERT INTO transacteur (tel_transacteur, nom_transacteur, operateur_transacteur) VALUES ($1, $2, $3)",
-            [
-                transacteur.getTelTransacteur(),
-                transacteur.getNomTransacteur(),
-                transacteur.getOperateurTransacteur()
-            ]
+        return this.#lire(
+            "TousLesTransacteurs",
+            "SELECT * FROM compte_plateforme ORDER BY id_compte"
         );
-        return row.rowCount > 0;
-    } catch (error) {
-        console.error("Erreur NouveauTransacteur:", error.message);
-        return false;
+    }
+
+    async getTransacteurParId(idCompte) {
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            const { rows } = await connexion.query(
+                "SELECT * FROM compte_plateforme WHERE id_compte = $1",
+                [idCompte]
+            );
+            return rows.length ? this.#creerModele(rows[0]) : null;
+        } catch (error) {
+            console.error("Erreur getTransacteurParId:", error.message);
+            throw error;
+        }
+    }
+
+    async NouveauTransacteur(compte) {
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            const { rows } = await connexion.query(
+                `INSERT INTO compte_plateforme (telephone, nom_titulaire, operateur, est_actif)
+                 VALUES ($1, $2, $3, $4) RETURNING id_compte`,
+                [
+                    compte.getTelephone(),
+                    compte.getNomTitulaire(),
+                    compte.getOperateur(),
+                    compte.getEstActif()
+                ]
+            );
+            return rows[0].id_compte;
+        } catch (error) {
+            console.error("Erreur NouveauTransacteur:", error.message);
+            throw error;
+        }
+    }
+
+    async ModifierTransacteur(compte) {
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            const { rowCount } = await connexion.query(
+                `UPDATE compte_plateforme
+                 SET telephone = $1, nom_titulaire = $2, operateur = $3, est_actif = $4
+                 WHERE id_compte = $5`,
+                [
+                    compte.getTelephone(),
+                    compte.getNomTitulaire(),
+                    compte.getOperateur(),
+                    compte.getEstActif(),
+                    compte.getIdCompte()
+                ]
+            );
+            return rowCount > 0;
+        } catch (error) {
+            console.error("Erreur ModifierTransacteur:", error.message);
+            throw error;
+        }
+    }
+
+    async RechercherTransacteur(nomTitulaire = "", telephone = "", operateur = "") {
+        return this.#lire(
+            "RechercherTransacteur",
+            `SELECT * FROM compte_plateforme
+             WHERE nom_titulaire ILIKE $1
+               AND telephone ILIKE $2
+               AND operateur ILIKE $3
+             ORDER BY id_compte`,
+            [`%${nomTitulaire}%`, `%${telephone}%`, `%${operateur}%`]
+        );
+    }
+
+    async supprimerTransacteur(idCompte) {
+        return this.#modifierActif(idCompte, false);
+    }
+
+    async SupprimerTransacteur(idCompte) {
+        return this.supprimerTransacteur(idCompte);
+    }
+
+    async #modifierActif(idCompte, estActif) {
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            const { rowCount } = await connexion.query(
+                "UPDATE compte_plateforme SET est_actif = $1 WHERE id_compte = $2",
+                [estActif, idCompte]
+            );
+            return rowCount > 0;
+        } catch (error) {
+            console.error("Erreur modification compte plateforme:", error.message);
+            throw error;
+        }
+    }
+
+    async #lire(operation, sql, values = []) {
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            const { rows } = await connexion.query(sql, values);
+            return rows.map((row) => this.#creerModele(row));
+        } catch (error) {
+            console.error(`Erreur ${operation}:`, error.message);
+            throw error;
+        }
+    }
+
+    #creerModele(row) {
+        return new Transacteur(
+            row.id_compte,
+            row.telephone,
+            row.nom_titulaire,
+            row.operateur,
+            row.est_actif
+        );
     }
 }
 
-    async ModifierTransacteur(transacteur) {
-        try{
-            const connexion = await this.#ConnexionBd.Connect();
-            const row = await connexion.query(
-                "UPDATE transacteur SET tel_transacteur = $1, nom_transacteur = $2, operateur_transacteur = $3 WHERE id_transacteur = $4",
-                [
-                    transacteur.getTelTransacteur(),
-                    transacteur.getNomTransacteur(),
-                    transacteur.getOperateurTransacteur(),
-                    transacteur.getIdTransacteur()
-                ]
-            );
-            return row.rowCount > 0;
-        } catch (error) {
-            console.error("Erreur ModifierTransacteur:", error.message);
-            return false;
-        }
-    }
-    async SupprimerTransacteur(idTransacteur) {
-     try {
-        const connexion = await this.#ConnexionBd.Connect();
-        const row = await connexion.query(
-            "DELETE FROM transacteur WHERE id_transacteur = $1",
-            [idTransacteur]
-        );
-        return row.rowCount > 0;
-     } catch (error) {
-        console.log("Erreur SupprimerTransacteur:", error.message);
-        return false;
-     }
-    }
-    async getTransacteurParId(idTransacteur) {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const row = await connexion.query(
-                "SELECT * FROM transacteur WHERE id_transacteur = $1",
-                [idTransacteur]
-            );
-            return row.rows.length > 0 ? creerModele(row.rows[0]) : null;
-        } catch (error) {
-            console.error("Erreur getTransacteurParId:", error.message);
-            return null;
-        }
-    }
-    async RechercherTransacteur(nomTransacteur, telTransacteur, operateurTransacteur) {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const row = await connexion.query(
-                "SELECT * FROM transacteur WHERE nom_transacteur ILIKE $1 AND tel_transacteur ILIKE $2 AND operateur_transacteur ILIKE $3",
-                [`%${nomTransacteur}%`, `%${telTransacteur}%`, `%${operateurTransacteur}%`]
-            );
-            return row.rows.map(creerModele);
-        } catch (error) {
-            console.error("Erreur RechercherTransacteur:", error.message);
-            return null;
-        }
-    }
-}
-function creerModele(row) {
-    const transacteur = new Transacteur();
-    transacteur.setIdTransacteur(row.id_transacteur);
-    transacteur.setTelTransacteur(row.tel_transacteur);
-    transacteur.setNomTransacteur(row.nom_transacteur);
-    transacteur.setOperateurTransacteur(row.operateur_transacteur);
-    return transacteur;
-}
+export { TransacteurRepository as ComptePlateformeRepository };

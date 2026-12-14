@@ -6,37 +6,35 @@ export class UtilisateurRepository {
     #ConnexionBd = new ConnexionBd();
 
     async getUtilisateurById(idUser) {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query(
-                "SELECT * FROM utilisateur WHERE id_user = $1",
-                [idUser]
-            );
-            return rows.length ? this.#creerUtilisateur(rows[0]) : null;
-        } catch (error) {
-            console.error("Erreur getUtilisateurById:", error.message);
-            throw error;
-        }
+        return this.#getUtilisateur("id_user", idUser, "getUtilisateurById");
+    }
+
+    async getUtilisateurByEmail(email) {
+        return this.#getUtilisateur("email", email, "getUtilisateurByEmail");
+    }
+
+    async getUtilisateurByPseudo(username) {
+        return this.#getUtilisateur("username", username, "getUtilisateurByPseudo");
     }
 
     async NouveauUtilisateur(utilisateur) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const motDePasse = await hashPassword(utilisateur.getMdpUser());
-            const { rowCount } = await connexion.query(
-                `INSERT INTO utilisateur
-                    (nom_user, mdp_user, role_user, email_user, est_inscrit, solde_user)
-                 VALUES ($1, $2, $3, $4, $5, $6)`,
+            const password = this.#password(utilisateur);
+            const hash = isPasswordHash(password) ? password : await hashPassword(password);
+            const { rows } = await connexion.query(
+                `INSERT INTO utilisateur (username, email, password_hash, role, statut)
+                 VALUES ($1, $2, $3, $4, $5)
+                 RETURNING id_user`,
                 [
-                    utilisateur.getNomUser(),
-                    motDePasse,
-                    utilisateur.getRoleUser(),
-                    utilisateur.getEmailUser(),
-                    utilisateur.getEstInscrit(),
-                    utilisateur.getSoldeUser()
+                    this.#username(utilisateur),
+                    this.#email(utilisateur),
+                    hash,
+                    this.#role(utilisateur),
+                    this.#statut(utilisateur)
                 ]
             );
-            return rowCount > 0;
+            return rows[0].id_user;
         } catch (error) {
             console.error("Erreur NouveauUtilisateur:", error.message);
             throw error;
@@ -57,37 +55,38 @@ export class UtilisateurRepository {
     }
 
     async DeleteUtilisateur(idUser) {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const { rowCount } = await connexion.query(
-                "DELETE FROM utilisateur WHERE id_user = $1",
-                [idUser]
-            );
-            return rowCount > 0;
-        } catch (error) {
-            console.error("Erreur DeleteUtilisateur:", error.message);
-            throw error;
-        }
+        return this.#supprimer("id_user", idUser, "DeleteUtilisateur");
+    }
+
+    async DeleteUtilisateurByEmail(email) {
+        return this.#supprimer("email", email, "DeleteUtilisateurByEmail");
+    }
+
+    async DeleteUtilisateurByPseudo(username) {
+        return this.#supprimer("username", username, "DeleteUtilisateurByPseudo");
+    }
+
+    async DeleteUtilisateurById(idUser) {
+        return this.DeleteUtilisateur(idUser);
     }
 
     async UpdateUtilisateur(utilisateur) {
         try {
+            const password = this.#password(utilisateur);
+            const passwordHash = isPasswordHash(password)
+                ? password
+                : await hashPassword(password);
             const connexion = await this.#ConnexionBd.Connect();
-            const motDePasse = isPasswordHash(utilisateur.getMdpUser())
-                ? utilisateur.getMdpUser()
-                : await hashPassword(utilisateur.getMdpUser());
             const { rowCount } = await connexion.query(
                 `UPDATE utilisateur
-                 SET nom_user = $1, mdp_user = $2, role_user = $3, email_user = $4,
-                     est_inscrit = $5, solde_user = $6
-                 WHERE id_user = $7`,
+                 SET username = $1, email = $2, password_hash = $3, role = $4, statut = $5
+                 WHERE id_user = $6`,
                 [
-                    utilisateur.getNomUser(),
-                    motDePasse,
-                    utilisateur.getRoleUser(),
-                    utilisateur.getEmailUser(),
-                    utilisateur.getEstInscrit(),
-                    utilisateur.getSoldeUser(),
+                    this.#username(utilisateur),
+                    this.#email(utilisateur),
+                    passwordHash,
+                    this.#role(utilisateur),
+                    this.#statut(utilisateur),
                     utilisateur.getIdUser()
                 ]
             );
@@ -99,27 +98,20 @@ export class UtilisateurRepository {
     }
 
     async MettreEnPauseUtilisateur(idUser) {
-        return this.#modifierChamp(
-            "est_inscrit",
-            false,
-            idUser,
-            "MettreEnPauseUtilisateur"
-        );
+        return this.#modifierChamp("statut", "suspendu", idUser, "MettreEnPauseUtilisateur");
     }
 
     async ReprendreUtilisateur(idUser) {
-        return this.#modifierChamp(
-            "est_inscrit",
-            true,
-            idUser,
-            "ReprendreUtilisateur"
-        );
+        return this.#modifierChamp("statut", "actif", idUser, "ReprendreUtilisateur");
     }
 
     async TousLesUtilisateurs() {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query("SELECT * FROM utilisateur");
+            const { rows } = await connexion.query(
+                `SELECT u.*, solde_user(u.id_user) AS solde_aurea
+                 FROM utilisateur u ORDER BY u.id_user`
+            );
             return rows.map((row) => this.#creerUtilisateur(row));
         } catch (error) {
             console.error("Erreur TousLesUtilisateurs:", error.message);
@@ -127,33 +119,15 @@ export class UtilisateurRepository {
         }
     }
 
-    async getUtilisateurByEmail(email) {
-        return this.#getUtilisateur("email_user", email, "getUtilisateurByEmail");
-    }
-
-    async getUtilisateurByPseudo(nom) {
-        return this.#getUtilisateur("nom_user", nom, "getUtilisateurByPseudo");
-    }
-
-    async DeleteUtilisateurByEmail(email) {
-        return this.#supprimerParChamp("email_user", email, "DeleteUtilisateurByEmail");
-    }
-
-    async DeleteUtilisateurByPseudo(nom) {
-        return this.#supprimerParChamp("nom_user", nom, "DeleteUtilisateurByPseudo");
-    }
-
-    async DeleteUtilisateurById(idUser) {
-        return this.DeleteUtilisateur(idUser);
-    }
-
-    async RechercheUtilisateur(nom = "", email = "") {
+    async RechercheUtilisateur(username = "", email = "") {
         try {
             const connexion = await this.#ConnexionBd.Connect();
             const { rows } = await connexion.query(
-                `SELECT * FROM utilisateur
-                 WHERE nom_user ILIKE $1 OR email_user ILIKE $2`,
-                [`%${nom}%`, `%${email}%`]
+                `SELECT u.*, solde_user(u.id_user) AS solde_aurea
+                 FROM utilisateur u
+                 WHERE u.username ILIKE $1 OR u.email ILIKE $2
+                 ORDER BY u.id_user`,
+                [`%${username}%`, `%${email}%`]
             );
             return rows.map((row) => this.#creerUtilisateur(row));
         } catch (error) {
@@ -162,22 +136,25 @@ export class UtilisateurRepository {
         }
     }
 
-    async RechercheUtilsateur(nom, email) {
-        return this.RechercheUtilisateur(nom, email);
+    async RechercheUtilsateur(username, email) {
+        return this.RechercheUtilisateur(username, email);
     }
 
-    async UpdateSoldeUtilisateur(idUser, solde) {
-        return this.#modifierChamp("solde_user", solde, idUser, "UpdateSoldeUtilisateur");
+    async UpdateSoldeUtilisateur() {
+        throw new Error(
+            "Le solde est calculé depuis livre_compte et ne peut pas être modifié directement."
+        );
     }
 
     async UpdateRoleUtilisateur(idUser, role) {
-        return this.#modifierChamp("role_user", role, idUser, "UpdateRoleUtilisateur");
+        return this.#modifierChamp("role", role, idUser, "UpdateRoleUtilisateur");
     }
 
-    async UpdateMotDePasseUtilisateur(idUser, motDePasseHash) {
+    async UpdateMotDePasseUtilisateur(idUser, password) {
+        const passwordHash = isPasswordHash(password) ? password : await hashPassword(password);
         return this.#modifierChamp(
-            "mdp_user",
-            motDePasseHash,
+            "password_hash",
+            passwordHash,
             idUser,
             "UpdateMotDePasseUtilisateur"
         );
@@ -187,7 +164,8 @@ export class UtilisateurRepository {
         try {
             const connexion = await this.#ConnexionBd.Connect();
             const { rows } = await connexion.query(
-                `SELECT * FROM utilisateur WHERE ${column} = $1`,
+                `SELECT u.*, solde_user(u.id_user) AS solde_aurea
+                 FROM utilisateur u WHERE u.${column} = $1`,
                 [value]
             );
             return rows.length ? this.#creerUtilisateur(rows[0]) : null;
@@ -197,7 +175,7 @@ export class UtilisateurRepository {
         }
     }
 
-    async #supprimerParChamp(column, value, operation) {
+    async #supprimer(column, value, operation) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
             const { rowCount } = await connexion.query(
@@ -228,12 +206,43 @@ export class UtilisateurRepository {
     #creerUtilisateur(row) {
         return new Utilisateur(
             row.id_user,
-            row.nom_user,
-            row.mdp_user,
-            row.role_user,
-            row.email_user,
-            row.est_inscrit,
-            row.solde_user
+            row.username,
+            row.email,
+            row.password_hash,
+            row.role,
+            row.statut,
+            row.created_at,
+            row.solde_aurea
         );
+    }
+
+    #username(utilisateur) {
+        return typeof utilisateur.getUsername === "function"
+            ? utilisateur.getUsername()
+            : utilisateur.getNomUser();
+    }
+
+    #email(utilisateur) {
+        return typeof utilisateur.getEmail === "function"
+            ? utilisateur.getEmail()
+            : utilisateur.getEmailUser();
+    }
+
+    #password(utilisateur) {
+        return typeof utilisateur.getPasswordHash === "function"
+            ? utilisateur.getPasswordHash()
+            : utilisateur.getMdpUser();
+    }
+
+    #role(utilisateur) {
+        return typeof utilisateur.getRole === "function"
+            ? utilisateur.getRole()
+            : utilisateur.getRoleUser();
+    }
+
+    #statut(utilisateur) {
+        return typeof utilisateur.getStatut === "function"
+            ? utilisateur.getStatut()
+            : (utilisateur.getEstInscrit() ? "actif" : "suspendu");
     }
 }

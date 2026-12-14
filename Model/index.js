@@ -8,3 +8,6 @@ export { Gagner } from "./Gagner.js";
 export { Depot } from "./Depot.js";
 export { Retrait } from "./Retrait.js";
 export { Transacteur } from "./Transacteur.js";
+export { ComptePlateforme } from "./Transacteur.js";
+export { LivreCompte } from "./LivreCompte.js";
+export { Parametre } from "./Parametre.js";

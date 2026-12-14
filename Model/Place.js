@@ -1,11 +1,11 @@
 export class Place {
     #id_place;
-    #libelle_place;
+    #libelle;
     #pourcentage_gain;
 
-    constructor(id_place = null, libelle_place = null, pourcentage_gain = null) {
+    constructor(id_place = null, libelle = null, pourcentage_gain = null) {
         this.#id_place = id_place;
-        this.#libelle_place = libelle_place;
+        this.#libelle = libelle;
         this.#pourcentage_gain = pourcentage_gain;
     }
 
@@ -18,11 +18,11 @@ export class Place {
     }
 
     getLibellePlace() {
-        return this.#libelle_place;
+        return this.#libelle;
     }
 
     setLibellePlace(value) {
-        this.#libelle_place = value;
+        this.#libelle = value;
     }
 
     getPourcentageGain() {
@@ -31,5 +31,13 @@ export class Place {
 
     setPourcentageGain(value) {
         this.#pourcentage_gain = value;
+    }
+
+    getLibelle() {
+        return this.#libelle;
+    }
+
+    setLibelle(value) {
+        this.#libelle = value;
     }
 }

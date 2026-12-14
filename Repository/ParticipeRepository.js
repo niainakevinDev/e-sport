@@ -15,13 +15,12 @@ export class ParticipeRepository {
         }
     }
 
-    async getParticipationAUnTournois(idUser, idTournois) {
+    async getParticipationAUnTournois(idUser, idTournoi) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
             const { rows } = await connexion.query(
-                `SELECT * FROM participe
-                 WHERE id_user = $1 AND id_tournois = $2`,
-                [idUser, idTournois]
+                "SELECT * FROM participe WHERE id_user = $1 AND id_tournoi = $2",
+                [idUser, idTournoi]
             );
             return rows.length ? this.#creerModele(rows[0]) : null;
         } catch (error) {
@@ -30,48 +29,45 @@ export class ParticipeRepository {
         }
     }
 
-    async ParticipantsDuTournois(idTournois) {
-    try {
-        const connexion = await this.#ConnexionBd.Connect();
-        const { rows } = await connexion.query(
-            `SELECT id_user, id_tournois, id_jeux_ff
-             FROM participe
-             WHERE id_tournois = $1`,
-            [idTournois]
-        );
-        return rows.map((row) => this.#creerModele(row));
-    } catch (error) {
-        console.error("Erreur ParticipantsDuTournois:", error.message);
-        throw error;
-    }
-}
-
-    async NouveauParticipant(participan) {
+    async ParticipantsDuTournois(idTournoi) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rowCount } = await connexion.query(
-                `INSERT INTO participe (id_user, id_tournois, id_jeux_ff)
-                 VALUES ($1, $2, $3)`,
+            const { rows } = await connexion.query(
+                "SELECT * FROM participe WHERE id_tournoi = $1 ORDER BY created_at",
+                [idTournoi]
+            );
+            return rows.map((row) => this.#creerModele(row));
+        } catch (error) {
+            console.error("Erreur ParticipantsDuTournois:", error.message);
+            throw error;
+        }
+    }
+
+    async NouveauParticipant(participant) {
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            await connexion.query(
+                "SELECT inscrire_tournoi($1, $2, $3)",
                 [
-                    participan.getIdUser(),
-                    participan.getIdTournois(),
-                    participan.getIdJeuxFf()
+                    participant.getIdUser(),
+                    participant.getIdTournoi(),
+                    participant.getIdJeuFf()
                 ]
             );
-            return rowCount > 0;
+            return true;
         } catch (error) {
             console.error("Erreur NouveauParticipant:", error.message);
             throw error;
         }
     }
 
-    async UpdateParticipant(idJeuxff) {
+    async UpdateParticipant(idUser, idTournoi, idJeuFf) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
             const { rowCount } = await connexion.query(
-                `UPDATE participe SET id_jeux_ff = $1
-                 WHERE id_user = $2 AND id_tournois = $3`,
-                [idJeuxff, idUser, idTournois]
+                `UPDATE participe SET id_jeu_ff = $1
+                 WHERE id_user = $2 AND id_tournoi = $3`,
+                [idJeuFf, idUser, idTournoi]
             );
             return rowCount > 0;
         } catch (error) {
@@ -80,21 +76,20 @@ export class ParticipeRepository {
         }
     }
 
-    async DeleteParticipant(idUser, idTournois) {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const { rowCount } = await connexion.query(
-                "DELETE FROM participe WHERE id_user = $1 AND id_tournois = $2",
-                [idUser, idTournois]
-            );
-            return rowCount > 0;
-        } catch (error) {
-            console.error("Erreur DeleteParticipant:", error.message);
-            throw error;
-        }
+    async DeleteParticipant() {
+        throw new Error(
+            "Le schéma ne définit pas de retrait individuel avec remboursement; l'inscription ne peut pas être supprimée directement."
+        );
     }
 
     #creerModele(row) {
-        return new Participe(row.id_user, row.id_tournois, row.id_jeux_ff);
+        return new Participe(
+            row.id_user,
+            row.id_tournoi,
+            row.id_jeu_ff,
+            row.id_place,
+            row.gain_aurea,
+            row.created_at
+        );
     }
 }

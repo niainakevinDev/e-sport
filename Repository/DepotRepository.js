@@ -5,28 +5,9 @@ export class DepotRepository {
     #ConnexionBd = new ConnexionBd();
 
     async TousLesDepots() {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query("SELECT * FROM depot");
-            return rows.map((row) => this.#creerModele(row));
-        } catch (error) {
-            console.error("Erreur TousLesDepots:", error.message);
-            throw error;
-        }
+        return this.#lireDepots("TousLesDepots", "SELECT * FROM depot ORDER BY created_at DESC");
     }
-    async ValideUnDepot(idDepot) {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const { rowCount } = await connexion.query(
-                "UPDATE depot SET est_valide = TRUE WHERE id_depot = $1",
-                [idDepot]
-            );
-            return rowCount > 0;
-        } catch (error) {
-            console.error("Erreur ValideUnDepot:", error.message);
-            throw error;
-        }
-    }
+
     async getDepotById(idDepot) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
@@ -42,64 +23,69 @@ export class DepotRepository {
     }
 
     async DepotsUtilisateur(idUser) {
-        try {
-            const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query(
-                `SELECT * FROM depot
-                 WHERE id_user = $1
-                 ORDER BY date_depot DESC, heure_depot DESC`,
-                [idUser]
-            );
-            return rows.map((row) => this.#creerModele(row));
-        } catch (error) {
-            console.error("Erreur DepotsUtilisateur:", error.message);
-            throw error;
-        }
+        return this.#lireDepots(
+            "DepotsUtilisateur",
+            "SELECT * FROM depot WHERE id_user = $1 ORDER BY created_at DESC",
+            [idUser]
+        );
     }
 
     async NouveauDepot(depot) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rowCount } = await connexion.query(
-                `INSERT INTO depot (reference_depot, montant_depot, id_user)
-                 VALUES ($1, $2, $3)`,
+            const { rows } = await connexion.query(
+                "SELECT creer_depot($1, $2, $3, $4) AS id_depot",
                 [
-                    depot.getReferenceDepot(),
-                    depot.getMontantDepot(),
-                    depot.getIdUser()
+                    depot.id_user,
+                    depot.reference,
+                    depot.montant_ar,
+                    depot.id_compte_plateforme
                 ]
             );
-            return rowCount > 0;
+            return rows[0].id_depot;
         } catch (error) {
             console.error("Erreur NouveauDepot:", error.message);
             throw error;
         }
     }
 
-    async ValiderDepot(idDepot) {
+    async ValideUnDepot(idDepot, idValideur) {
+        return this.ValiderDepot(idDepot, idValideur);
+    }
+
+    async ValiderDepot(idDepot, idValideur) {
+        return this.#executer("valider_depot", [idDepot, idValideur], "ValiderDepot");
+    }
+
+    async RejeterDepot(idDepot, idValideur) {
+        return this.#executer("rejeter_depot", [idDepot, idValideur], "RejeterDepot");
+    }
+
+    async DeleteDepot() {
+        throw new Error("Un dépôt est une pièce d'historique et ne peut pas être supprimé.");
+    }
+
+    async #lireDepots(operation, sql, values = []) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rowCount } = await connexion.query(
-                "UPDATE depot SET est_valide = TRUE WHERE id_depot = $1",
-                [idDepot]
-            );
-            return rowCount > 0;
+            const { rows } = await connexion.query(sql, values);
+            return rows.map((row) => this.#creerModele(row));
         } catch (error) {
-            console.error("Erreur ValiderDepot:", error.message);
+            console.error(`Erreur ${operation}:`, error.message);
             throw error;
         }
     }
 
-    async DeleteDepot(idDepot) {
+    async #executer(fonction, values, operation) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rowCount } = await connexion.query(
-                "DELETE FROM depot WHERE id_depot = $1",
-                [idDepot]
+            await connexion.query(
+                `SELECT ${fonction}(${values.map((_, index) => `$${index + 1}`).join(", ")})`,
+                values
             );
-            return rowCount > 0;
+            return true;
         } catch (error) {
-            console.error("Erreur DeleteDepot:", error.message);
+            console.error(`Erreur ${operation}:`, error.message);
             throw error;
         }
     }
@@ -107,12 +93,16 @@ export class DepotRepository {
     #creerModele(row) {
         return new Depot(
             row.id_depot,
-            row.reference_depot,
-            row.montant_depot,
-            row.date_depot,
-            row.heure_depot,
-            row.est_valide,
-            row.id_user
+            row.reference,
+            row.montant_ar,
+            row.taux_ar_par_aurea,
+            row.qt_aurea,
+            row.id_user,
+            row.id_valideur,
+            row.id_compte_plateforme,
+            row.statut,
+            row.created_at,
+            row.validated_at
         );
     }
 }

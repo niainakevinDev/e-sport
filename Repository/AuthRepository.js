@@ -17,17 +17,20 @@ export class AuthRepository {
             }
 
             const connexion = await this.#ConnexionBd.Connect();
+            const username = typeof utilisateur.getUsername === "function"
+                ? utilisateur.getUsername()
+                : utilisateur.getNomUser();
             const { rows } = await connexion.query(
-                "SELECT * FROM utilisateur WHERE nom_user = $1",
-                [utilisateur.getNomUser()]
+                "SELECT id_user, password_hash, statut FROM utilisateur WHERE username = $1",
+                [username]
             );
-            if (!rows.length || !rows[0].est_inscrit) {
+            if (!rows.length || rows[0].statut !== "actif") {
                 return false;
             }
 
             const result = await verifyPassword(
                 utilisateur.getMdpUser(),
-                rows[0].mdp_user
+                rows[0].password_hash
             );
             if (!result.valid) {
                 return false;
@@ -36,7 +39,7 @@ export class AuthRepository {
             if (result.needsRehash) {
                 const hash = await hashPassword(utilisateur.getMdpUser());
                 await connexion.query(
-                    "UPDATE utilisateur SET mdp_user = $1 WHERE id_user = $2",
+                    "UPDATE utilisateur SET password_hash = $1 WHERE id_user = $2",
                     [hash, rows[0].id_user]
                 );
             }

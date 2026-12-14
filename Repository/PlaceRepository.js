@@ -33,8 +33,8 @@ export class PlaceRepository {
         try {
             const connexion = await this.#ConnexionBd.Connect();
             const { rowCount } = await connexion.query(
-                "INSERT INTO place (libelle_place, pourcentage_gain) VALUES ($1, $2)",
-                [place.getLibellePlace(), place.getPourcentageGain()]
+                "INSERT INTO place (libelle, pourcentage_gain) VALUES ($1, $2)",
+                [place.getLibelle(), place.getPourcentageGain()]
             );
             return rowCount > 0;
         } catch (error) {
@@ -46,7 +46,7 @@ export class PlaceRepository {
     async UpdatePlace(idPlace, champs) {
         try {
             const colonnes = {
-                libelle_place: "libelle_place",
+                libelle: "libelle",
                 pourcentage_gain: "pourcentage_gain"
             };
             const modifications = Object.entries(colonnes)
@@ -84,6 +84,6 @@ export class PlaceRepository {
     }
 
     #creerModele(row) {
-        return new Place(row.id_place, row.libelle_place, row.pourcentage_gain);
+        return new Place(row.id_place, row.libelle, row.pourcentage_gain);
     }
 }
