@@ -73,7 +73,8 @@ export class GagnerRepository {
 
     async UpdateGagnant(idTournoi, idPlace, champs) {
         if (!Object.hasOwn(champs, "id_user")) return false;
-        const connexion = await this.#ConnexionBd.Connect();
+        const pool = await this.#ConnexionBd.Connect();
+        const connexion = await pool.connect();
         try {
             await connexion.query("BEGIN");
             const { rowCount } = await connexion.query(
@@ -95,6 +96,8 @@ export class GagnerRepository {
             await connexion.query("ROLLBACK");
             console.error("Erreur UpdateGagnant:", error.message);
             throw error;
+        } finally {
+            connexion.release();
         }
     }
 

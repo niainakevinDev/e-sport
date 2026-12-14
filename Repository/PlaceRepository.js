@@ -32,11 +32,11 @@ export class PlaceRepository {
     async NouvellePlace(place) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rowCount } = await connexion.query(
-                "INSERT INTO place (libelle, pourcentage_gain) VALUES ($1, $2)",
+            const { rows } = await connexion.query(
+                "INSERT INTO place (libelle, pourcentage_gain) VALUES ($1, $2) RETURNING id_place",
                 [place.getLibelle(), place.getPourcentageGain()]
             );
-            return rowCount > 0;
+            return rows[0].id_place;
         } catch (error) {
             console.error("Erreur NouvellePlace:", error.message);
             throw error;

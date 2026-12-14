@@ -1,11 +1,14 @@
 {
   "name": "e-sport",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "API REST PostgreSQL pour la plateforme e-sport",
+  "main": "api/src/server.js",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "npm --prefix api run start",
+    "dev": "npm --prefix api run dev",
+    "test": "npm --prefix api test",
+    "admin:create": "npm --prefix api run bootstrap-admin"
   },
   "repository": {
     "type": "git",

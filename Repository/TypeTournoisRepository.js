@@ -32,10 +32,10 @@ export class TypeTournoisRepository {
     async NouveauTypeTournois(type) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rowCount } = await connexion.query(
+            const { rows } = await connexion.query(
                 `INSERT INTO type_tournoi
                     (libelle, frais_creation, frais_part_min, frais_part_max)
-                 VALUES ($1, $2, $3, $4)`,
+                 VALUES ($1, $2, $3, $4) RETURNING id_type`,
                 [
                     type.getLibelleType(),
                     type.getFraisCreation(),
@@ -43,7 +43,7 @@ export class TypeTournoisRepository {
                     type.getFraisPartMax()
                 ]
             );
-            return rowCount > 0;
+            return rows[0].id_type;
         } catch (error) {
             console.error("Erreur NouveauTypeTournois:", error.message);
             throw error;
