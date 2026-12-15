@@ -8,6 +8,7 @@ import {
     winnerDto
 } from "../presenters.js";
 import { adminRequired, authRequired } from "../middleware/auth.js";
+import { paginatedResponse, paginationParams } from "../pagination.js";
 import {
     exactKeys,
     dateField,
@@ -28,8 +29,30 @@ export function createTournamentsRouter({
     const authenticated = authRequired(jwtSecret, userRepository);
 
     router.get("/", async (request, response) => {
-        const tournaments = await tournamentRepository.TousLesTournois();
-        return response.json({ data: tournaments.map(tournamentDto) });
+        const { page, limit } = paginationParams(request.query);
+        const status = request.query.status;
+        if (status !== undefined && !["ouvert", "termine", "annule"].includes(status)) {
+            throw new ApiError(
+                400,
+                "invalid_status_filter",
+                "status doit être 'ouvert', 'termine' ou 'annule'."
+            );
+        }
+        const typeId = request.query.typeId === undefined
+            ? undefined
+            : pathId(request.query.typeId, "typeId");
+        const result = await tournamentRepository.TousLesTournois({
+            page,
+            limit,
+            status,
+            typeId
+        });
+        return response.json(paginatedResponse(
+            result.items.map(tournamentDto),
+            page,
+            limit,
+            result.total
+        ));
     });
 
     router.post("/", authenticated, async (request, response) => {
@@ -55,8 +78,17 @@ export function createTournamentsRouter({
         const tournamentId = pathId(request.params.id, "tournamentId");
         const tournament = await tournamentRepository.getTournoisById(tournamentId);
         if (!tournament) throw notFound("Tournoi");
-        const participants = await participantRepository.ParticipantsDuTournois(tournamentId);
-        return response.json({ data: participants.map(participantDto) });
+        const { page, limit } = paginationParams(request.query);
+        const result = await participantRepository.ParticipantsDuTournois(
+            tournamentId,
+            { page, limit }
+        );
+        return response.json(paginatedResponse(
+            result.items.map(participantDto),
+            page,
+            limit,
+            result.total
+        ));
     });
 
     router.post("/:id/participants", authenticated, async (request, response) => {

@@ -7,6 +7,8 @@ export class Tournois {
     #max_participants;
     #statut;
     #created_at;
+    #gain_createur;
+    #commission_plateforme;
 
     constructor(
         id_tournoi = null,
@@ -16,7 +18,9 @@ export class Tournois {
         frais_participation = null,
         max_participants = null,
         statut = "ouvert",
-        created_at = null
+        created_at = null,
+        gain_createur = 0,
+        commission_plateforme = 0
     ) {
         this.#id_tournoi = id_tournoi;
         this.#id_type = id_type;
@@ -26,6 +30,8 @@ export class Tournois {
         this.#max_participants = max_participants;
         this.#statut = statut;
         this.#created_at = created_at;
+        this.#gain_createur = gain_createur;
+        this.#commission_plateforme = commission_plateforme;
     }
 
     getIdTournoi() { return this.#id_tournoi; }
@@ -44,6 +50,10 @@ export class Tournois {
     setStatut(value) { this.#statut = value; }
     getCreatedAt() { return this.#created_at; }
     setCreatedAt(value) { this.#created_at = value; }
+    getGainCreateur() { return this.#gain_createur; }
+    setGainCreateur(value) { this.#gain_createur = value; }
+    getCommissionPlateforme() { return this.#commission_plateforme; }
+    setCommissionPlateforme(value) { this.#commission_plateforme = value; }
 
     getIdTournois() { return this.#id_tournoi; }
     setIdTournois(value) { this.#id_tournoi = value; }

@@ -29,13 +29,30 @@ export class ParticipeRepository {
         }
     }
 
-    async ParticipantsDuTournois(idTournoi) {
+    async ParticipantsDuTournois(idTournoi, options = null) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query(
-                "SELECT * FROM participe WHERE id_tournoi = $1 ORDER BY created_at",
+            let rows;
+            if (options) {
+                const { rows: countRows } = await connexion.query(
+                    "SELECT COUNT(*) AS total FROM participe WHERE id_tournoi = $1",
+                    [idTournoi]
+                );
+                ({ rows } = await connexion.query(
+                    `SELECT * FROM participe WHERE id_tournoi = $1
+                     ORDER BY created_at, id_user
+                     LIMIT $2 OFFSET $3`,
+                    [idTournoi, options.limit, (options.page - 1) * options.limit]
+                ));
+                return {
+                    items: rows.map((row) => this.#creerModele(row)),
+                    total: Number(countRows[0].total)
+                };
+            }
+            ({ rows } = await connexion.query(
+                "SELECT * FROM participe WHERE id_tournoi = $1 ORDER BY created_at, id_user",
                 [idTournoi]
-            );
+            ));
             return rows.map((row) => this.#creerModele(row));
         } catch (error) {
             console.error("Erreur ParticipantsDuTournois:", error.message);

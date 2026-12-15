@@ -23,7 +23,9 @@ export function tournamentDto(tournament) {
         entryFeeAurea: amount(tournament.getFraisParticipation()),
         maxParticipants: tournament.getMaxParticipants(),
         status: tournament.getStatut(),
-        createdAt: tournament.getCreatedAt()
+        createdAt: tournament.getCreatedAt(),
+        creatorGainAurea: amount(tournament.getGainCreateur()),
+        platformCommissionAurea: amount(tournament.getCommissionPlateforme())
     };
 }
 
@@ -118,7 +120,46 @@ export function ledgerEntryDto(entry) {
         depositId: entry.getIdDepot(),
         withdrawalId: entry.getIdRetrait(),
         tournamentId: entry.getIdTournoi(),
+        subscriptionId: entry.getIdAbonnement(),
         createdAt: entry.getCreatedAt()
+    };
+}
+
+export function subscriptionPlanDto(plan, quotas = []) {
+    return {
+        id: plan.getIdPlan(),
+        code: plan.getCode(),
+        label: plan.getLibelle(),
+        durationDays: plan.getDureeJours(),
+        priceAurea: amount(plan.getPrixAurea()),
+        active: plan.getEstActif(),
+        quotas: quotas.map(quotaDto)
+    };
+}
+
+export function quotaDto(quota) {
+    return {
+        id: quota.id_quota,
+        planId: quota.id_plan,
+        tournamentTypeId: quota.id_type,
+        tournamentType: quota.type_tournoi,
+        creations: quota.nbre_creation,
+        period: quota.periode
+    };
+}
+
+export function subscriptionDto(subscription) {
+    return {
+        id: subscription.getIdAbonnement(),
+        userId: subscription.getIdUser(),
+        planId: subscription.getIdPlan(),
+        planCode: subscription.getPlanCode(),
+        planLabel: subscription.getPlanLibelle(),
+        startsAt: subscription.getDateDebut(),
+        expiresAt: subscription.getDateFin(),
+        pricePaidAurea: amount(subscription.getPrixPaye()),
+        status: subscription.getStatut(),
+        createdAt: subscription.getCreatedAt()
     };
 }
 

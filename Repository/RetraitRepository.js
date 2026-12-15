@@ -4,7 +4,10 @@ import { Retrait } from "../Model/Retrait.js";
 export class RetraitRepository {
     #ConnexionBd = new ConnexionBd();
 
-    async TousLesRetraits() {
+    async TousLesRetraits(options = null) {
+        if (options) {
+            return this.#lireRetraitsPagines("TousLesRetraits", "", [], options);
+        }
         return this.#lireRetraits(
             "TousLesRetraits",
             "SELECT * FROM retrait ORDER BY created_at DESC"
@@ -25,7 +28,15 @@ export class RetraitRepository {
         }
     }
 
-    async RetraitsUtilisateur(idUser) {
+    async RetraitsUtilisateur(idUser, options = null) {
+        if (options) {
+            return this.#lireRetraitsPagines(
+                "RetraitsUtilisateur",
+                "WHERE id_user = $1",
+                [idUser],
+                options
+            );
+        }
         return this.#lireRetraits(
             "RetraitsUtilisateur",
             "SELECT * FROM retrait WHERE id_user = $1 ORDER BY created_at DESC",
@@ -100,6 +111,35 @@ export class RetraitRepository {
             const connexion = await this.#ConnexionBd.Connect();
             const { rows } = await connexion.query(sql, values);
             return rows.map((row) => this.#creerModele(row));
+        } catch (error) {
+            console.error(`Erreur ${operation}:`, error.message);
+            throw error;
+        }
+    }
+
+    async #lireRetraitsPagines(operation, where, values, options) {
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            const filters = where ? [where.replace(/^WHERE\s+/i, "")] : [];
+            const queryValues = [...values];
+            if (options.status) {
+                filters.push(`statut = $${queryValues.push(options.status)}`);
+            }
+            const whereClause = filters.length ? `WHERE ${filters.join(" AND ")}` : "";
+            const { rows: countRows } = await connexion.query(
+                `SELECT COUNT(*) AS total FROM retrait ${whereClause}`,
+                queryValues
+            );
+            const { rows } = await connexion.query(
+                `SELECT * FROM retrait ${whereClause}
+                 ORDER BY created_at DESC, id_retrait DESC
+                 LIMIT $${queryValues.length + 1} OFFSET $${queryValues.length + 2}`,
+                [...queryValues, options.limit, (options.page - 1) * options.limit]
+            );
+            return {
+                items: rows.map((row) => this.#creerModele(row)),
+                total: Number(countRows[0].total)
+            };
         } catch (error) {
             console.error(`Erreur ${operation}:`, error.message);
             throw error;

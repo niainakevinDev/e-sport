@@ -3,16 +3,34 @@ import { ApiError, notFound } from "../errors.js";
 import { depositDto } from "../presenters.js";
 import { adminRequired, authRequired } from "../middleware/auth.js";
 import { exactKeys, pathId, positiveMoneyField, stringField, numberField } from "../validation.js";
+import { paginatedResponse, paginationParams } from "../pagination.js";
 
 export function createDepositsRouter({ depositRepository, userRepository, jwtSecret }) {
     const router = Router();
     const authenticated = authRequired(jwtSecret, userRepository);
 
     router.get("/", authenticated, async (request, response) => {
-        const deposits = request.user.role === "admin"
-            ? await depositRepository.TousLesDepots()
-            : await depositRepository.DepotsUtilisateur(request.user.id);
-        return response.json({ data: deposits.map(depositDto) });
+        const { page, limit } = paginationParams(request.query);
+        const status = request.query.status;
+        if (status !== undefined && !["en_attente", "valide", "rejete"].includes(status)) {
+            throw new ApiError(
+                400,
+                "invalid_status_filter",
+                "status doit être 'en_attente', 'valide' ou 'rejete'."
+            );
+        }
+        const result = request.user.role === "admin"
+            ? await depositRepository.TousLesDepots({ page, limit, status })
+            : await depositRepository.DepotsUtilisateur(
+                request.user.id,
+                { page, limit, status }
+            );
+        return response.json(paginatedResponse(
+            result.items.map(depositDto),
+            page,
+            limit,
+            result.total
+        ));
     });
 
     router.post("/", authenticated, async (request, response) => {

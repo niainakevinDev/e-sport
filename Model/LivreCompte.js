@@ -6,6 +6,7 @@ export class LivreCompte {
     #id_depot;
     #id_retrait;
     #id_tournoi;
+    #id_abonnement;
     #created_at;
 
     constructor(
@@ -16,7 +17,8 @@ export class LivreCompte {
         id_depot = null,
         id_retrait = null,
         id_tournoi = null,
-        created_at = null
+        created_at = null,
+        id_abonnement = null
     ) {
         this.#id_operation = id_operation;
         this.#id_user = id_user;
@@ -25,6 +27,7 @@ export class LivreCompte {
         this.#id_depot = id_depot;
         this.#id_retrait = id_retrait;
         this.#id_tournoi = id_tournoi;
+        this.#id_abonnement = id_abonnement;
         this.#created_at = created_at;
     }
 
@@ -35,5 +38,6 @@ export class LivreCompte {
     getIdDepot() { return this.#id_depot; }
     getIdRetrait() { return this.#id_retrait; }
     getIdTournoi() { return this.#id_tournoi; }
+    getIdAbonnement() { return this.#id_abonnement; }
     getCreatedAt() { return this.#created_at; }
 }

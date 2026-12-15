@@ -3,11 +3,14 @@ import { createApp } from "./app.js";
 import { ConnexionBd, fermerConnexionBd } from "../../ConnexionBd/ConnexionBd.js";
 import {
     AuthRepository,
+    AbonnementRepository,
+    AdminDashboardRepository,
     ComptePlateformeRepository,
     DepotRepository,
     GagnerRepository,
     LivreCompteRepository,
     ParametreRepository,
+    PlanAbonnementRepository,
     ParticipeRepository,
     PlaceRepository,
     RetraitRepository,
@@ -19,6 +22,9 @@ import {
 function createRepositories() {
     return {
         authRepository: new AuthRepository(),
+        subscriptionRepository: new AbonnementRepository(),
+        adminDashboardRepository: new AdminDashboardRepository(),
+        planRepository: new PlanAbonnementRepository(),
         userRepository: new UtilisateurRepository(),
         tournamentRepository: new TournoisRepository(),
         participantRepository: new ParticipeRepository(),

@@ -4,15 +4,41 @@ import { Tournois } from "../Model/Tournois.js";
 export class TournoisRepository {
     #ConnexionBd = new ConnexionBd();
 
-    async TousLesTournois() {
+    async TousLesTournois(options = null) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query(
-                `SELECT t.*, tt.libelle
-                 FROM tournoi t
-                 JOIN type_tournoi tt ON tt.id_type = t.id_type
-                 ORDER BY t.date_debut`
-            );
+            const baseQuery = `SELECT t.*, tt.libelle
+                               FROM tournoi t
+                               JOIN type_tournoi tt ON tt.id_type = t.id_type`;
+            let rows;
+            if (options) {
+                const filters = [];
+                const values = [];
+                if (options.status) {
+                    filters.push(`t.statut = $${values.push(options.status)}`);
+                }
+                if (options.typeId) {
+                    filters.push(`t.id_type = $${values.push(options.typeId)}`);
+                }
+                const where = filters.length ? `WHERE ${filters.join(" AND ")}` : "";
+                const { rows: countRows } = await connexion.query(
+                    `SELECT COUNT(*) AS total FROM tournoi t ${where}`,
+                    values
+                );
+                ({ rows } = await connexion.query(
+                    `${baseQuery} ${where}
+                     ORDER BY t.date_debut, t.id_tournoi
+                     LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+                    [...values, options.limit, (options.page - 1) * options.limit]
+                ));
+                return {
+                    items: rows.map((row) => this.#creerModele(row)),
+                    total: Number(countRows[0].total)
+                };
+            }
+            ({ rows } = await connexion.query(
+                `${baseQuery} ORDER BY t.date_debut, t.id_tournoi`
+            ));
             return rows.map((row) => this.#creerModele(row));
         } catch (error) {
             console.error("Erreur TousLesTournois:", error.message);
@@ -116,7 +142,9 @@ export class TournoisRepository {
             row.frais_participation,
             row.max_participants,
             row.statut,
-            row.created_at
+            row.created_at,
+            row.gain_createur,
+            row.commission_plateforme
         );
     }
 }

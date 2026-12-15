@@ -11,3 +11,5 @@ export { Transacteur } from "./Transacteur.js";
 export { ComptePlateforme } from "./Transacteur.js";
 export { LivreCompte } from "./LivreCompte.js";
 export { Parametre } from "./Parametre.js";
+export { PlanAbonnement } from "./PlanAbonnement.js";
+export { Abonnement } from "./Abonnement.js";

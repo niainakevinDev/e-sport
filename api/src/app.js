@@ -8,6 +8,8 @@ import { createWithdrawalsRouter } from "./routes/withdrawals.routes.js";
 import { createLedgerRouter } from "./routes/ledger.routes.js";
 import { createCatalogRouter } from "./routes/catalog.routes.js";
 import { createParametersRouter } from "./routes/parameters.routes.js";
+import { createSubscriptionsRouter } from "./routes/subscriptions.routes.js";
+import { createAdminRouter } from "./routes/admin.routes.js";
 
 export function createApp({ repositories, jwtSecret, checkDatabase }) {
     if (typeof jwtSecret !== "string" || Buffer.byteLength(jwtSecret) < 32) {
@@ -61,7 +63,9 @@ export function createApp({ repositories, jwtSecret, checkDatabase }) {
                 "/api/v1/withdrawals",
                 "/api/v1/ledger",
                 "/api/v1/catalog",
-                "/api/v1/parameters"
+                "/api/v1/parameters",
+                "/api/v1/subscriptions",
+                "/api/v1/admin"
             ]
         }
     }));
@@ -95,6 +99,14 @@ export function createApp({ repositories, jwtSecret, checkDatabase }) {
         jwtSecret
     }));
     app.use("/api/v1/parameters", createParametersRouter(repositories));
+    app.use("/api/v1/subscriptions", createSubscriptionsRouter({
+        ...repositories,
+        jwtSecret
+    }));
+    app.use("/api/v1/admin", createAdminRouter({
+        ...repositories,
+        jwtSecret
+    }));
 
     app.use((request, response, next) => next(notFound("Route")));
     app.use(errorHandler);

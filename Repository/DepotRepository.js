@@ -4,7 +4,10 @@ import { Depot } from "../Model/Depot.js";
 export class DepotRepository {
     #ConnexionBd = new ConnexionBd();
 
-    async TousLesDepots() {
+    async TousLesDepots(options = null) {
+        if (options) {
+            return this.#lireDepotsPagines("TousLesDepots", "", [], options);
+        }
         return this.#lireDepots("TousLesDepots", "SELECT * FROM depot ORDER BY created_at DESC");
     }
 
@@ -22,7 +25,15 @@ export class DepotRepository {
         }
     }
 
-    async DepotsUtilisateur(idUser) {
+    async DepotsUtilisateur(idUser, options = null) {
+        if (options) {
+            return this.#lireDepotsPagines(
+                "DepotsUtilisateur",
+                "WHERE id_user = $1",
+                [idUser],
+                options
+            );
+        }
         return this.#lireDepots(
             "DepotsUtilisateur",
             "SELECT * FROM depot WHERE id_user = $1 ORDER BY created_at DESC",
@@ -70,6 +81,35 @@ export class DepotRepository {
             const connexion = await this.#ConnexionBd.Connect();
             const { rows } = await connexion.query(sql, values);
             return rows.map((row) => this.#creerModele(row));
+        } catch (error) {
+            console.error(`Erreur ${operation}:`, error.message);
+            throw error;
+        }
+    }
+
+    async #lireDepotsPagines(operation, where, values, options) {
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            const filters = where ? [where.replace(/^WHERE\s+/i, "")] : [];
+            const queryValues = [...values];
+            if (options.status) {
+                filters.push(`statut = $${queryValues.push(options.status)}`);
+            }
+            const whereClause = filters.length ? `WHERE ${filters.join(" AND ")}` : "";
+            const { rows: countRows } = await connexion.query(
+                `SELECT COUNT(*) AS total FROM depot ${whereClause}`,
+                queryValues
+            );
+            const { rows } = await connexion.query(
+                `SELECT * FROM depot ${whereClause}
+                 ORDER BY created_at DESC, id_depot DESC
+                 LIMIT $${queryValues.length + 1} OFFSET $${queryValues.length + 2}`,
+                [...queryValues, options.limit, (options.page - 1) * options.limit]
+            );
+            return {
+                items: rows.map((row) => this.#creerModele(row)),
+                total: Number(countRows[0].total)
+            };
         } catch (error) {
             console.error(`Erreur ${operation}:`, error.message);
             throw error;

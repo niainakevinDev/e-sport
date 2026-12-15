@@ -11,3 +11,6 @@ export { RetraitRepository } from "./RetraitRepository.js";
 export { TransacteurRepository, ComptePlateformeRepository } from "./TransacteurRepository.js";
 export { LivreCompteRepository } from "./LivreCompteRepository.js";
 export { ParametreRepository } from "./ParametreRepository.js";
+export { PlanAbonnementRepository } from "./PlanAbonnementRepository.js";
+export { AbonnementRepository } from "./AbonnementRepository.js";
+export { AdminDashboardRepository } from "./AdminDashboardRepository.js";

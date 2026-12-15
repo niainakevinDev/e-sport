@@ -105,16 +105,131 @@ export class UtilisateurRepository {
         return this.#modifierChamp("statut", "actif", idUser, "ReprendreUtilisateur");
     }
 
-    async TousLesUtilisateurs() {
+    async TousLesUtilisateurs(options = null) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query(
-                `SELECT u.*, solde_user(u.id_user) AS solde_aurea
-                 FROM utilisateur u ORDER BY u.id_user`
-            );
+            const baseQuery = `SELECT u.*, solde_user(u.id_user) AS solde_aurea
+                               FROM utilisateur u`;
+            let rows;
+            if (options) {
+                const { rows: countRows } = await connexion.query(
+                    "SELECT COUNT(*) AS total FROM utilisateur"
+                );
+                ({ rows } = await connexion.query(
+                    `${baseQuery} ORDER BY u.id_user LIMIT $1 OFFSET $2`,
+                    [options.limit, (options.page - 1) * options.limit]
+                ));
+                return {
+                    items: rows.map((row) => this.#creerUtilisateur(row)),
+                    total: Number(countRows[0].total)
+                };
+            }
+            ({ rows } = await connexion.query(`${baseQuery} ORDER BY u.id_user`));
             return rows.map((row) => this.#creerUtilisateur(row));
         } catch (error) {
             console.error("Erreur TousLesUtilisateurs:", error.message);
+            throw error;
+        }
+    }
+
+    async HistoriqueTournoisUtilisateur(idUser, { role = "all", status = null, page = 1, limit = 20 } = {}) {
+        const branches = [];
+        const values = [idUser];
+
+        if (role === "all" || role === "created") {
+            branches.push(
+                `SELECT t.id_tournoi, t.id_type, tt.libelle AS type_libelle,
+                        t.id_createur, t.date_debut, t.frais_participation,
+                        t.max_participants, t.statut AS status, t.created_at,
+                        t.gain_createur, t.commission_plateforme,
+                        'created'::TEXT AS relationship,
+                        NULL::INT AS id_place, NULL::NUMERIC AS gain_aurea
+                 FROM tournoi t
+                 JOIN type_tournoi tt ON tt.id_type = t.id_type
+                 WHERE t.id_createur = $1`
+            );
+        }
+        if (role === "all" || role === "joined") {
+            branches.push(
+                `SELECT t.id_tournoi, t.id_type, tt.libelle AS type_libelle,
+                        t.id_createur, t.date_debut, t.frais_participation,
+                        t.max_participants, t.statut AS status, t.created_at,
+                        t.gain_createur, t.commission_plateforme,
+                        'joined'::TEXT AS relationship,
+                        p.id_place, p.gain_aurea
+                 FROM participe p
+                 JOIN tournoi t ON t.id_tournoi = p.id_tournoi
+                 JOIN type_tournoi tt ON tt.id_type = t.id_type
+                 WHERE p.id_user = $1`
+            );
+        }
+
+        const statusFilter = status
+            ? `WHERE status = $${values.push(status)}`
+            : "";
+        const cte = `WITH user_tournaments AS (${branches.join(" UNION ALL ")})`;
+        const offset = (page - 1) * limit;
+
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            const { rows: countRows } = await connexion.query(
+                `${cte} SELECT COUNT(*) AS total FROM user_tournaments ${statusFilter}`,
+                values
+            );
+            const { rows } = await connexion.query(
+                `${cte}
+                 SELECT user_tournaments.*,
+                        (SELECT COUNT(*)::INT FROM participe p
+                         WHERE p.id_tournoi = user_tournaments.id_tournoi) AS participant_count
+                 FROM user_tournaments
+                 ${statusFilter}
+                 ORDER BY created_at DESC, id_tournoi DESC
+                 LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+                [...values, limit, offset]
+            );
+            return { items: rows, total: Number(countRows[0].total) };
+        } catch (error) {
+            console.error("Erreur HistoriqueTournoisUtilisateur:", error.message);
+            throw error;
+        }
+    }
+
+    async StatistiquesUtilisateur(idUser) {
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            const { rows } = await connexion.query(
+                `SELECT
+                    (SELECT COUNT(*)::INT FROM tournoi
+                     WHERE id_createur = $1) AS tournaments_created,
+                    (SELECT COUNT(*)::INT FROM participe
+                     WHERE id_user = $1) AS tournaments_joined,
+                    (SELECT COUNT(*)::INT FROM participe
+                     WHERE id_user = $1 AND id_place IS NOT NULL) AS podium_finishes,
+                    (SELECT COALESCE(SUM(montant_aurea), 0)
+                     FROM livre_compte
+                     WHERE id_user = $1 AND type = 'gain' AND montant_aurea > 0)
+                        AS total_earned_aurea,
+                    solde_user($1) AS balance_aurea,
+                    (SELECT COUNT(*)::INT FROM tournoi
+                     WHERE id_createur = $1 AND statut = 'ouvert') AS open_tournaments_created,
+                    (SELECT COUNT(*)::INT FROM abonnement
+                     WHERE id_user = $1 AND statut = 'actif'
+                       AND date_debut <= now() AND date_fin > now())
+                        AS active_subscriptions`,
+                [idUser]
+            );
+            const row = rows[0];
+            return {
+                tournamentsCreated: row.tournaments_created,
+                tournamentsJoined: row.tournaments_joined,
+                podiumFinishes: row.podium_finishes,
+                totalEarnedAurea: Number(row.total_earned_aurea),
+                balanceAurea: Number(row.balance_aurea),
+                openTournamentsCreated: row.open_tournaments_created,
+                hasActiveSubscription: row.active_subscriptions > 0
+            };
+        } catch (error) {
+            console.error("Erreur StatistiquesUtilisateur:", error.message);
             throw error;
         }
     }

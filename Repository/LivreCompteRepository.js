@@ -4,14 +4,32 @@ import { LivreCompte } from "../Model/LivreCompte.js";
 export class LivreCompteRepository {
     #ConnexionBd = new ConnexionBd();
 
-    async OperationsUtilisateur(idUser) {
+    async OperationsUtilisateur(idUser, options = null) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query(
+            const values = [idUser];
+            let rows;
+            if (options) {
+                const { rows: countRows } = await connexion.query(
+                    "SELECT COUNT(*) AS total FROM livre_compte WHERE id_user = $1",
+                    values
+                );
+                ({ rows } = await connexion.query(
+                    `SELECT * FROM livre_compte WHERE id_user = $1
+                     ORDER BY created_at DESC, id_operation DESC
+                     LIMIT $2 OFFSET $3`,
+                    [...values, options.limit, (options.page - 1) * options.limit]
+                ));
+                return {
+                    items: rows.map((row) => this.#creerModele(row)),
+                    total: Number(countRows[0].total)
+                };
+            }
+            ({ rows } = await connexion.query(
                 `SELECT * FROM livre_compte
                  WHERE id_user = $1 ORDER BY created_at DESC, id_operation DESC`,
-                [idUser]
-            );
+                values
+            ));
             return rows.map((row) => this.#creerModele(row));
         } catch (error) {
             console.error("Erreur OperationsUtilisateur:", error.message);
@@ -33,12 +51,28 @@ export class LivreCompteRepository {
         }
     }
 
-    async TousLesMouvements() {
+    async TousLesMouvements(options = null) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
-            const { rows } = await connexion.query(
+            let rows;
+            if (options) {
+                const { rows: countRows } = await connexion.query(
+                    "SELECT COUNT(*) AS total FROM livre_compte"
+                );
+                ({ rows } = await connexion.query(
+                    `SELECT * FROM livre_compte
+                     ORDER BY created_at DESC, id_operation DESC
+                     LIMIT $1 OFFSET $2`,
+                    [options.limit, (options.page - 1) * options.limit]
+                ));
+                return {
+                    items: rows.map((row) => this.#creerModele(row)),
+                    total: Number(countRows[0].total)
+                };
+            }
+            ({ rows } = await connexion.query(
                 "SELECT * FROM livre_compte ORDER BY created_at DESC, id_operation DESC"
-            );
+            ));
             return rows.map((row) => this.#creerModele(row));
         } catch (error) {
             console.error("Erreur TousLesMouvements:", error.message);
@@ -69,7 +103,8 @@ export class LivreCompteRepository {
             row.id_depot,
             row.id_retrait,
             row.id_tournoi,
-            row.created_at
+            row.created_at,
+            row.id_abonnement
         );
     }
 }

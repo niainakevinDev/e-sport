@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 import { Depot } from "../../Model/Depot.js";
+import { Abonnement } from "../../Model/Abonnement.js";
 import { Utilisateur } from "../../Model/Utilisateur.js";
 import { createApp } from "../src/app.js";
 import { hashPassword, verifyPassword } from "../../Repository/PasswordUtils.js";
@@ -22,7 +23,7 @@ function createTestApp() {
                 input.getUsername(),
                 input.getEmail(),
                 passwordHash,
-                "joueur",
+                input.getUsername() === "admin-player" ? "admin" : "joueur",
                 "actif",
                 new Date(),
                 0
@@ -37,7 +38,21 @@ function createTestApp() {
             return [...users.values()].find((user) => user.getUsername() === username) ?? null;
         },
         async TousLesUtilisateurs() {
-            return [...users.values()];
+            return { items: [...users.values()], total: users.size };
+        },
+        async StatistiquesUtilisateur() {
+            return {
+                tournamentsCreated: 2,
+                tournamentsJoined: 4,
+                podiumFinishes: 1,
+                totalEarnedAurea: 25,
+                balanceAurea: 40,
+                openTournamentsCreated: 1,
+                hasActiveSubscription: true
+            };
+        },
+        async HistoriqueTournoisUtilisateur() {
+            return { items: [], total: 23 };
         },
         async UpdateRoleUtilisateur() { return true; },
         async ReprendreUtilisateur() { return true; },
@@ -83,6 +98,76 @@ function createTestApp() {
         async RejeterDepot() {}
     };
 
+    let nextSubscriptionId = 1;
+    const subscriptions = new Map();
+    const subscriptionRepository = {
+        async Souscrire(userId, planId) {
+            const id = nextSubscriptionId++;
+            subscriptions.set(id, new Abonnement(
+                id,
+                userId,
+                planId,
+                new Date(),
+                new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+                5,
+                "actif",
+                new Date(),
+                "standard",
+                "Standard"
+            ));
+            return id;
+        },
+        async getAbonnementById(id) { return subscriptions.get(Number(id)) ?? null; },
+        async HistoriqueUtilisateur(userId) {
+            return [...subscriptions.values()].filter((item) => item.getIdUser() === userId);
+        },
+        async ResumeUtilisateur() {
+            return {
+                subscription: {
+                    id: 1,
+                    planCode: "standard",
+                    planLabel: "Standard",
+                    startsAt: "2025-01-01T00:00:00.000Z",
+                    expiresAt: "2025-02-01T00:00:00.000Z",
+                    status: "actif"
+                },
+                daysRemaining: 3,
+                secondsRemaining: 259200,
+                quotas: [{
+                    tournamentTypeId: 1,
+                    period: "semaine",
+                    creationsAllowed: 5,
+                    creationsUsed: 2,
+                    creationsRemaining: 3
+                }]
+            };
+        },
+        async TousLesAbonnements() { return [...subscriptions.values()]; }
+    };
+
+    const adminDashboardRepository = {
+        async Resume() {
+            return {
+                users: { total: 10, active: 9, suspended: 1 },
+                tournaments: {
+                    total: 8,
+                    open: 2,
+                    finished: 5,
+                    cancelled: 1,
+                    participants: 30
+                },
+                deposits: { pending: 1, validatedAriary: 1000, validatedAurea: 10 },
+                withdrawals: { pending: 2, paidAurea: 5, paidAriary: 500 },
+                subscriptions: { active: 4, scheduled: 1 },
+                finance: {
+                    creatorRewardsAurea: 20,
+                    platformCommissionAurea: 10,
+                    usersBalanceTotalAurea: 100
+                }
+            };
+        }
+    };
+
     const emptyRepository = new Proxy({}, {
         get: () => async () => []
     });
@@ -93,6 +178,9 @@ function createTestApp() {
         repositories: {
             userRepository,
             authRepository,
+            subscriptionRepository,
+            adminDashboardRepository,
+            planRepository: emptyRepository,
             depositRepository,
             tournamentRepository: emptyRepository,
             participantRepository: emptyRepository,
@@ -122,19 +210,19 @@ async function withServer(app, run) {
     }
 }
 
-async function registerAndGetToken(baseUrl) {
+async function registerAndGetToken(baseUrl, username = "test-player") {
     const response = await fetch(`${baseUrl}/api/v1/auth/register`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-            username: "test-player",
-            email: "player@example.test",
+            username,
+            email: `${username}@example.test`,
             password: "a-secure-test-password"
         })
     });
     assert.equal(response.status, 201);
     const { data } = await response.json();
-    assert.equal(data.user.username, "test-player");
+    assert.equal(data.user.username, username);
     assert.equal(Object.hasOwn(data.user, "passwordHash"), false);
     return data.token;
 }
@@ -144,6 +232,72 @@ test("register, login and authenticate without exposing a password", async () =>
         const token = await registerAndGetToken(baseUrl);
         const profileResponse = await fetch(`${baseUrl}/api/v1/users/me`, {
             headers: { authorization: `Bearer ${token}` }
+        });
+
+        test("returns the authenticated player's subscription summary, stats and paginated history", async () => {
+            await withServer(createTestApp(), async (baseUrl) => {
+                const token = await registerAndGetToken(baseUrl);
+                const headers = { authorization: `Bearer ${token}` };
+
+                const summaryResponse = await fetch(
+                    `${baseUrl}/api/v1/subscriptions/me/summary`,
+                    { headers }
+                );
+                assert.equal(summaryResponse.status, 200);
+                const summary = (await summaryResponse.json()).data;
+                assert.equal(summary.daysRemaining, 3);
+                assert.equal(summary.quotas[0].creationsRemaining, 3);
+
+                const statsResponse = await fetch(`${baseUrl}/api/v1/users/me/stats`, { headers });
+                assert.equal(statsResponse.status, 200);
+                assert.equal((await statsResponse.json()).data.tournamentsJoined, 4);
+
+                const historyResponse = await fetch(
+                    `${baseUrl}/api/v1/users/me/tournaments?page=2&limit=10&role=joined`,
+                    { headers }
+                );
+                assert.equal(historyResponse.status, 200);
+                const history = await historyResponse.json();
+                assert.deepEqual(history.data, []);
+                assert.deepEqual(history.pagination, {
+                    page: 2,
+                    limit: 10,
+                    total: 23,
+                    totalPages: 3,
+                    hasPrevious: true,
+                    hasNext: true
+                });
+            });
+        });
+
+        test("validates pagination and protects the admin dashboard", async () => {
+            await withServer(createTestApp(), async (baseUrl) => {
+                const token = await registerAndGetToken(baseUrl);
+                const invalidPage = await fetch(
+                    `${baseUrl}/api/v1/tournaments?page=0`,
+                    { headers: { authorization: `Bearer ${token}` } }
+                );
+                assert.equal(invalidPage.status, 400);
+                const invalidLimit = await fetch(`${baseUrl}/api/v1/tournaments?limit=101`);
+                assert.equal(invalidLimit.status, 400);
+
+                const forbidden = await fetch(
+                    `${baseUrl}/api/v1/admin/dashboard`,
+                    { headers: { authorization: `Bearer ${token}` } }
+                );
+                assert.equal(forbidden.status, 403);
+
+                const adminToken = await registerAndGetToken(baseUrl, "admin-player");
+                const dashboardResponse = await fetch(
+                    `${baseUrl}/api/v1/admin/dashboard`,
+                    { headers: { authorization: `Bearer ${adminToken}` } }
+                );
+                assert.equal(dashboardResponse.status, 200);
+                assert.equal(
+                    (await dashboardResponse.json()).data.finance.platformCommissionAurea,
+                    10
+                );
+            });
         });
         assert.equal(profileResponse.status, 200);
         const profile = await profileResponse.json();
@@ -195,6 +349,25 @@ test("creates a deposit for the authenticated user through the repository", asyn
         const { data } = await response.json();
         assert.equal(data.reference, "PAY-TEST-1");
         assert.equal(data.userId, 1);
+    });
+});
+
+test("subscribes the authenticated user using the subscription repository", async () => {
+    await withServer(createTestApp(), async (baseUrl) => {
+        const token = await registerAndGetToken(baseUrl);
+        const response = await fetch(`${baseUrl}/api/v1/subscriptions`, {
+            method: "POST",
+            headers: {
+                authorization: `Bearer ${token}`,
+                "content-type": "application/json"
+            },
+            body: JSON.stringify({ planId: 2 })
+        });
+        assert.equal(response.status, 201);
+        const { data } = await response.json();
+        assert.equal(data.userId, 1);
+        assert.equal(data.planId, 2);
+        assert.equal(data.planCode, "standard");
     });
 });
 

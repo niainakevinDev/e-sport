@@ -2,6 +2,7 @@ import { Router } from "express";
 import { ApiError, notFound } from "../errors.js";
 import { withdrawalDto } from "../presenters.js";
 import { adminRequired, authRequired } from "../middleware/auth.js";
+import { paginatedResponse, paginationParams } from "../pagination.js";
 import {
     exactKeys,
     numberField,
@@ -19,10 +20,27 @@ export function createWithdrawalsRouter({
     const authenticated = authRequired(jwtSecret, userRepository);
 
     router.get("/", authenticated, async (request, response) => {
-        const withdrawals = request.user.role === "admin"
-            ? await withdrawalRepository.TousLesRetraits()
-            : await withdrawalRepository.RetraitsUtilisateur(request.user.id);
-        return response.json({ data: withdrawals.map(withdrawalDto) });
+        const { page, limit } = paginationParams(request.query);
+        const status = request.query.status;
+        if (status !== undefined && !["en_attente", "effectue", "rejete"].includes(status)) {
+            throw new ApiError(
+                400,
+                "invalid_status_filter",
+                "status doit être 'en_attente', 'effectue' ou 'rejete'."
+            );
+        }
+        const result = request.user.role === "admin"
+            ? await withdrawalRepository.TousLesRetraits({ page, limit, status })
+            : await withdrawalRepository.RetraitsUtilisateur(
+                request.user.id,
+                { page, limit, status }
+            );
+        return response.json(paginatedResponse(
+            result.items.map(withdrawalDto),
+            page,
+            limit,
+            result.total
+        ));
     });
 
     router.post("/", authenticated, async (request, response) => {
