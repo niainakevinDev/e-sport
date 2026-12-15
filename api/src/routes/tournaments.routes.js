@@ -161,6 +161,35 @@ export function createTournamentsRouter({
                 integer: true
             });
         }
+
+        // Règles liées aux inscriptions déjà enregistrées :
+        //  - le type et les frais sont figés dès le premier participant
+        //    (les joueurs ont payé le montant en vigueur à leur inscription,
+        //    et la cagnotte / les remboursements utilisent les frais actuels) ;
+        //  - le nombre maximum ne peut pas descendre sous le nombre d'inscrits.
+        // Le trigger SQL applique les mêmes règles (filet de sécurité).
+        const touchesFees =
+            Object.hasOwn(fields, "id_type") ||
+            Object.hasOwn(fields, "frais_participation");
+        const touchesMax = Object.hasOwn(fields, "max_participants");
+        if (touchesFees || touchesMax) {
+            const participants = await participantRepository.ParticipantsDuTournois(id);
+            if (touchesFees && participants.length > 0) {
+                throw new ApiError(
+                    409,
+                    "tournament_has_participants",
+                    "Le type et les frais ne sont plus modifiables : des joueurs sont déjà inscrits."
+                );
+            }
+            if (touchesMax && fields.max_participants < participants.length) {
+                throw new ApiError(
+                    409,
+                    "max_participants_too_low",
+                    `Le nombre maximum ne peut pas être inférieur au nombre d'inscrits (${participants.length}).`
+                );
+            }
+        }
+
         await tournamentRepository.UpdateTournois(id, fields);
         const updated = await tournamentRepository.getTournoisById(id);
         return response.json({ data: tournamentDto(updated) });
