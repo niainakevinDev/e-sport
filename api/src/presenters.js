@@ -22,6 +22,7 @@ export function tournamentDto(tournament) {
         startAt: tournament.getDateDebut(),
         entryFeeAurea: amount(tournament.getFraisParticipation()),
         maxParticipants: tournament.getMaxParticipants(),
+        mode: tournament.getMode(),
         status: tournament.getStatut(),
         createdAt: tournament.getCreatedAt(),
         creatorGainAurea: amount(tournament.getGainCreateur()),
@@ -34,9 +35,82 @@ export function participantDto(participant) {
         userId: participant.getIdUser(),
         tournamentId: participant.getIdTournoi(),
         gameAccountId: participant.getIdJeuFf(),
+        teamId: participant.getIdEquipe(),
         placeId: participant.getIdPlace(),
         prizeAurea: amount(participant.getGainAurea()),
         createdAt: participant.getCreatedAt()
+    };
+}
+
+export function ffAccountDto(a) {
+    return {
+        id: a.id_compteff,
+        gameId: a.identifiant_ff,
+        nickname: a.pseudo,
+        primary: a.est_principal,
+        createdAt: a.created_at
+    };
+}
+
+export function teamDto(team, members = null, pendingInvitations = null) {
+    return {
+        id: team.id_equipe,
+        name: team.nom,
+        mode: team.mode,
+        chiefId: team.id_chef,
+        createdAt: team.created_at,
+        ...(members && { members: members.map((m) => ({
+            userId: m.id_user,
+            username: m.username,
+            primaryGameId: m.principal_ff,
+            joinedAt: m.joined_at
+        })) }),
+        ...(pendingInvitations && { pendingInvitations: pendingInvitations.map((i) => ({
+            id: i.id_invitation,
+            userId: i.id_invite,
+            username: i.username,
+            createdAt: i.created_at
+        })) })
+    };
+}
+
+export function invitationDto(i) {
+    return {
+        id: i.id_invitation,
+        teamId: i.id_equipe,
+        teamName: i.nom,
+        mode: i.mode,
+        chiefUsername: i.chef_username,
+        createdAt: i.created_at
+    };
+}
+
+export function announcementDto(a) {
+    return {
+        id: a.r_id_annonce,
+        authorId: a.r_id_auteur,
+        authorUsername: a.r_auteur,
+        message: a.r_message,
+        matchAt: a.r_heure_match,
+        hasRoom: a.r_a_room,
+        roomVisible: a.r_room_visible,
+        visibleAt: a.r_visible_le,
+        roomId: a.r_room_id,
+        roomPassword: a.r_room_mdp,
+        createdAt: a.r_created_at
+    };
+}
+
+export function notificationDto(n) {
+    return {
+        id: String(n.id_notification),
+        type: n.type,
+        title: n.titre,
+        tournamentId: n.id_tournoi,
+        announcementId: n.id_annonce,
+        read: n.lu_le != null,
+        readAt: n.lu_le,
+        createdAt: n.created_at
     };
 }
 

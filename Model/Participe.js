@@ -5,6 +5,7 @@ export class Participe {
     #id_place;
     #gain_aurea;
     #created_at;
+    #id_equipe;
 
     constructor(
         id_user = null,
@@ -12,7 +13,8 @@ export class Participe {
         id_jeu_ff = null,
         id_place = null,
         gain_aurea = null,
-        created_at = null
+        created_at = null,
+        id_equipe = null
     ) {
         this.#id_user = id_user;
         this.#id_tournoi = id_tournoi;
@@ -20,6 +22,7 @@ export class Participe {
         this.#id_place = id_place;
         this.#gain_aurea = gain_aurea;
         this.#created_at = created_at;
+        this.#id_equipe = id_equipe;
     }
 
     getIdUser() { return this.#id_user; }
@@ -34,6 +37,8 @@ export class Participe {
     setGainAurea(value) { this.#gain_aurea = value; }
     getCreatedAt() { return this.#created_at; }
     setCreatedAt(value) { this.#created_at = value; }
+    getIdEquipe() { return this.#id_equipe; }
+    setIdEquipe(value) { this.#id_equipe = value; }
 
     getIdTournois() { return this.#id_tournoi; }
     setIdTournois(value) { this.#id_tournoi = value; }

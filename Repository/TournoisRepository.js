@@ -60,17 +60,18 @@ export class TournoisRepository {
         }
     }
 
-    async NouveauTournois(tournoi) {
+    async NouveauTournois(tournoi, mode = "solo") {
         try {
             const connexion = await this.#ConnexionBd.Connect();
             const { rows } = await connexion.query(
-                `SELECT creer_tournoi($1, $2, $3, $4, $5) AS id_tournoi`,
+                `SELECT creer_tournoi($1, $2, $3, $4, $5, $6) AS id_tournoi`,
                 [
                     tournoi.getIdCreateur(),
                     tournoi.getIdType(),
                     tournoi.getDateDebut(),
                     tournoi.getFraisParticipation(),
-                    tournoi.getMaxParticipants()
+                    tournoi.getMaxParticipants(),
+                    mode
                 ]
             );
             return rows[0].id_tournoi;
@@ -144,7 +145,8 @@ export class TournoisRepository {
             row.statut,
             row.created_at,
             row.gain_createur,
-            row.commission_plateforme
+            row.commission_plateforme,
+            row.mode
         );
     }
 }

@@ -20,9 +20,12 @@ Ce dépôt contient l’API REST de la plateforme de tournois E-sport. Ce guide 
 ### Espace joueur (connexion requise)
 
 - **Tableau de bord / profil** : nom d’utilisateur, email, statut et solde en Aurea.
+- **Comptes Free Fire** : gérer jusqu’à trois comptes, modifier le pseudonyme et choisir le compte principal.
+- **Équipes** : créer une équipe duo/squad, inviter des joueurs, accepter/refuser les invitations et gérer les membres.
+- **Annonces de tournoi** : envoyer les informations du match et du room; consulter les annonces selon les droits.
+- **Notifications** : consulter les notifications, suivre les messages non lus et marquer les lectures.
 - **Abonnements** : historique, état et dates; choix d’un plan et confirmation du paiement.
 - **Création de tournoi** : formulaire pour le type, la date, les frais et la capacité. L’utilisateur connecté devient automatiquement le créateur.
-- **Inscriptions** : inscrire le compte connecté à un tournoi avec son identifiant de jeu (`gameAccountId`).
 - **Portefeuille** : historique du livre comptable, demande de dépôt et demande de retrait.
 
 ### Espace administrateur
@@ -70,12 +73,16 @@ createdb -U postgres tournois
 psql -U postgres -d tournois -v ON_ERROR_STOP=1 -f ConnexionBd\schema_tournois.sql
 psql -U postgres -d tournois -v ON_ERROR_STOP=1 -f ConnexionBd\migration_verrouillage_frais_tournoi.sql
 psql -U postgres -d tournois -v ON_ERROR_STOP=1 -f ConnexionBd\migration_abonnements_et_gains.sql
+psql -U postgres -d tournois -v ON_ERROR_STOP=1 -f ConnexionBd\migration_v2_equipes_compte_ff.sql
+psql -U postgres -d tournois -v ON_ERROR_STOP=1 -f ConnexionBd\migration_v3_notifications_annonces.sql
 ```
 
-Sur une base où le schéma et la migration de verrouillage sont déjà installés, **ne pas réexécuter le schéma**. Appliquer uniquement la migration d’abonnements si elle ne l’a pas encore été :
+Sur une base existante, **ne pas réexécuter le schéma**. Appliquer les migrations non déjà appliquées dans l’ordre :
 
 ```powershell
 psql -U postgres -d tournois -v ON_ERROR_STOP=1 -f ConnexionBd\migration_abonnements_et_gains.sql
+psql -U postgres -d tournois -v ON_ERROR_STOP=1 -f ConnexionBd\migration_v2_equipes_compte_ff.sql
+psql -U postgres -d tournois -v ON_ERROR_STOP=1 -f ConnexionBd\migration_v3_notifications_annonces.sql
 ```
 
 Chaque migration est à exécuter une seule fois par base. Ne pas appliquer ces commandes à une base partagée/production sans sauvegarde et accord du responsable de la base.
@@ -254,6 +261,109 @@ Corps `PATCH /users/:id/role`: `{ "role": "joueur" }` ou `{ "role": "admin" }`.
 
 Corps `PATCH /users/:id/status`: `{ "status": "actif" }` ou `{ "status": "suspendu" }`.
 
+### Comptes Free Fire
+
+| Méthode | Route | Accès | Fonction |
+|---|---|---|---|
+| `GET` | `/ff-accounts` | Connecté | Lister les comptes Free Fire du joueur connecté |
+| `POST` | `/ff-accounts` | Connecté | Ajouter un compte Free Fire |
+| `PATCH` | `/ff-accounts/:id` | Propriétaire | Modifier l’identifiant ou le pseudonyme |
+| `DELETE` | `/ff-accounts/:id` | Propriétaire | Supprimer un compte éligible |
+| `POST` | `/ff-accounts/:id/primary` | Propriétaire | Définir le compte comme principal |
+
+Corps `POST /ff-accounts` :
+
+```json
+{
+  "gameId": "111",
+  "nickname": "Alpha"
+}
+```
+
+`nickname` est facultatif. Corps `PATCH /ff-accounts/:id` : au moins un des champs `gameId` ou `nickname`.
+
+```json
+{
+  "nickname": "Nouvel alias"
+}
+```
+
+Le DTO contient `id`, `gameId`, `nickname`, `primary` et `createdAt`.
+
+Règles Free Fire :
+
+- Un joueur ne peut avoir que trois comptes maximum.
+- Le premier compte créé devient automatiquement principal.
+- Un seul compte peut être principal par joueur.
+- L’identifiant ne peut plus être modifié après utilisation dans un tournoi.
+- Le pseudonyme reste modifiable.
+- Un compte utilisé dans un tournoi ne peut pas être supprimé.
+- Un compte principal ne peut pas être supprimé lorsqu’un autre compte existe : choisir un autre principal avant la suppression.
+- Une inscription solo utilise automatiquement le compte principal; sans compte principal, l’inscription est refusée.
+
+### Équipes permanentes
+
+| Méthode | Route | Accès | Fonction |
+|---|---|---|---|
+| `GET` | `/teams` | Connecté | Lister les équipes dont le joueur est membre |
+| `POST` | `/teams` | Connecté | Créer une équipe |
+| `GET` | `/teams/:id` | Membre ou Admin | Lire une équipe et ses membres |
+| `PATCH` | `/teams/:id` | Chef | Modifier le nom et/ou le mode |
+| `DELETE` | `/teams/:id` | Chef | Dissoudre l’équipe |
+| `POST` | `/teams/:id/invitations` | Chef | Inviter un joueur par pseudo |
+| `DELETE` | `/teams/:id/invitations/:invitationId` | Chef | Annuler une invitation |
+| `POST` | `/teams/:id/leave` | Membre | Quitter l’équipe |
+| `DELETE` | `/teams/:id/members/:userId` | Chef | Retirer un membre |
+
+Corps `POST /teams` :
+
+```json
+{
+  "name": "Les Lions",
+  "mode": "duo"
+}
+```
+
+`mode` accepte uniquement `duo` ou `squad`. Corps `PATCH /teams/:id` : au moins un des champs `name` ou `mode`.
+
+```json
+{
+  "name": "Les Lions d’or",
+  "mode": "squad"
+}
+```
+
+Corps `POST /teams/:id/invitations` :
+
+```json
+{
+  "username": "bob"
+}
+```
+
+Le DTO équipe contient `id`, `name`, `mode`, `chiefId`, `createdAt` et, selon la vue, `members` ainsi que `pendingInvitations` côté chef. Chaque membre contient `userId`, `username`, `primaryGameId` et `joinedAt`.
+
+Règles équipes :
+
+- Une équipe permanente est en mode `duo` pour exactement deux joueurs ou `squad` pour trois à quatre joueurs.
+- Le créateur devient automatiquement chef et premier membre.
+- Les invitations sont envoyées par pseudo et doivent être acceptées par le joueur invité.
+- Un joueur peut appartenir à plusieurs équipes, mais ne peut jouer qu’une fois dans le même tournoi.
+- Le chef ne peut pas quitter son équipe : il doit la dissoudre.
+- Lorsque l’équipe joue dans un tournoi ouvert, elle ne peut pas être dissoute, changer de mode ou subir un retrait/quittement de membre.
+- Le nom reste modifiable même lorsqu’une équipe est engagée.
+- La dissolution est logique : l’historique des tournois est conservé.
+
+### Invitations d’équipe reçues
+
+| Méthode | Route | Accès | Fonction |
+|---|---|---|---|
+| `GET` | `/team-invitations` | Connecté | Lister les invitations en attente reçues |
+| `POST` | `/team-invitations/:id/accept` | Invité | Accepter une invitation |
+| `POST` | `/team-invitations/:id/decline` | Invité | Refuser une invitation |
+
+Le DTO invitation contient `id`, `teamId`, `teamName`, `mode`, `chiefUsername` et `createdAt`. Ces routes n’ont pas de corps JSON.
+
 ### Tournois, inscriptions et résultats
 
 | Méthode | Route | Accès | Fonction |
@@ -264,8 +374,12 @@ Corps `PATCH /users/:id/status`: `{ "status": "actif" }` ou `{ "status": "suspen
 | `PATCH` | `/tournaments/:id` | Créateur ou Admin | Modifier les paramètres encore modifiables |
 | `GET` | `/tournaments/:id/participants` | Public | Participants paginés |
 | `POST` | `/tournaments/:id/participants` | Connecté | Inscrire le joueur connecté |
+| `POST` | `/tournaments/:id/teams` | Connecté | Inscrire une équipe dont l’utilisateur est le chef |
+| `POST` | `/tournaments/:id/announcements` | Créateur ou Admin | Envoyer une annonce de match |
+| `GET` | `/tournaments/:id/announcements` | Participant, Créateur ou Admin | Lire les annonces et, si autorisé, les informations du room |
 | `GET` | `/tournaments/:id/winners` | Public | Places et gains attribués |
 | `PUT` | `/tournaments/:id/results/:userId` | Admin | Attribuer une place à un participant |
+| `PUT` | `/tournaments/:id/results/teams/:teamId` | Admin | Attribuer une place à une équipe |
 | `POST` | `/tournaments/:id/finish` | Admin | Terminer et distribuer les gains |
 | `POST` | `/tournaments/:id/cancel` | Admin | Annuler et rembourser les participations |
 
@@ -276,17 +390,42 @@ Corps `POST /tournaments` :
   "typeId": 2,
   "startAt": "2027-01-15T18:00:00Z",
   "entryFeeAurea": 2,
-  "maxParticipants": 16
+  "maxParticipants": 16,
+  "mode": "solo"
 }
 ```
+`mode` est optionnel: `solo` par défaut. Les valeurs acceptées sont `solo`, `duo` et `squad`.
 
-Corps `POST /tournaments/:id/participants` :
+`POST /tournaments/:id/participants` n’a pas de corps: le compte Free Fire principal du joueur connecté est utilisé.
+
+Corps `POST /tournaments/:id/teams`: `{ "teamId": 1 }`.
+
+Corps `POST /tournaments/:id/announcements` :
 
 ```json
 {
-  "gameAccountId": "FF-PLAYER-001"
+  "message": "Match à 20h, soyez prêts",
+  "matchAt": "2027-01-10T20:00:00Z",
+  "roomId": "ROOM123",
+  "roomPassword": "mdp42",
+  "visibleAt": "2027-01-10T19:45:00Z"
 }
 ```
+
+`matchAt`, `roomId`, `roomPassword` et `visibleAt` sont facultatifs. Le DTO annonce contient `id`, `authorId`, `authorUsername`, `message`, `matchAt`, `hasRoom`, `roomVisible`, `visibleAt`, `roomId`, `roomPassword` et `createdAt`.
+
+Règles des annonces :
+
+- Seuls le créateur du tournoi et les administrateurs peuvent envoyer une annonce.
+- Le tournoi doit être ouvert.
+- Le message contient entre 1 et 500 caractères.
+- `matchAt` doit être une date future.
+- Un mot de passe ou une heure de visibilité nécessite un identifiant de room.
+- `visibleAt` doit précéder `matchAt`.
+- Sans `visibleAt`, un room visible immédiatement est révélé aux participants.
+- Le créateur et les administrateurs voient toujours le room.
+- Dix annonces maximum sont autorisées par heure et par tournoi.
+- Les notifications sont créées pour tous les joueurs déjà inscrits, équipes comprises.
 
 Corps `PUT /tournaments/:id/results/:userId` :
 
@@ -296,7 +435,7 @@ Corps `PUT /tournaments/:id/results/:userId` :
 }
 ```
 
-Le DTO tournoi contient `id`, `typeId`, `creatorId`, `startAt`, `entryFeeAurea`, `maxParticipants`, `status`, `createdAt`, `creatorGainAurea` et `platformCommissionAurea`. Avant la clôture, les gains/commissions valent normalement zéro.
+Le DTO tournoi contient `id`, `typeId`, `creatorId`, `startAt`, `entryFeeAurea`, `maxParticipants`, `mode`, `status`, `createdAt`, `creatorGainAurea` et `platformCommissionAurea`. Avant la clôture, les gains/commissions valent normalement zéro.
 
 Règles à refléter dans l’interface :
 
@@ -306,6 +445,46 @@ Règles à refléter dans l’interface :
 - Les opérations SQL contrôlent aussi les doublons, la capacité et le solde. Une requête peut donc échouer même si l’interface avait affiché des données valides auparavant.
 - La fonction de clôture de la migration exige trois places attribuées. Elle crédite le créateur et les joueurs et calcule la commission.
 - Le créateur d’un tournoi n’est pas automatiquement inscrit et ne peut pas figurer parmi les participants/résultats.
+- Pour un tournoi solo, `POST /tournaments/:id/participants` inscrit le compte principal automatiquement.
+- Pour un tournoi duo/squad, seul le chef peut appeler `POST /tournaments/:id/teams` avec l’identifiant de son équipe.
+- Tous les membres doivent avoir un compte Free Fire principal lors de l’inscription d’équipe.
+- Pour une équipe, les frais sont débités une seule fois au chef pour le nombre de joueurs inscrits.
+- Une place attribuée à une équipe profite au chef; les gains ne sont pas répartis automatiquement entre les membres.
+- `maxParticipants` représente le nombre de joueurs, pas uniquement le nombre d’inscriptions solo ou d’équipes.
+
+### Notifications
+
+| Méthode | Route | Accès | Fonction |
+|---|---|---|---|
+| `GET` | `/notifications` | Connecté | Lire sa boîte par pagination keyset |
+| `GET` | `/notifications/unread-count` | Connecté | Lire le nombre de notifications non lues |
+| `POST` | `/notifications/read-all` | Connecté | Marquer toutes les notifications comme lues |
+| `POST` | `/notifications/:id/read` | Connecté | Marquer une notification comme lue |
+
+`GET /notifications` accepte `limit` de 1 à 50 avec une valeur par défaut de 20, ainsi que `before` avec l’identifiant de la dernière notification reçue.
+
+Exemple :
+
+```text
+GET /notifications?limit=20&before=12345
+```
+
+Le compteur répond avec `{ "data": { "count": 3 } }`. Le DTO notification contient `id`, `type`, `title`, `tournamentId`, `announcementId`, `read`, `readAt` et `createdAt`.
+
+Règles des notifications :
+
+- Chaque boîte est strictement limitée à l’utilisateur connecté.
+- Les notifications d’annonce sont créées pour les joueurs déjà inscrits lors de l’envoi.
+- Un joueur inscrit après une annonce ne reçoit pas de notification pour cette annonce passée.
+- Le titre reprend le début du message; le room n’est jamais copié dans une notification.
+- Lorsqu’un tournoi est terminé ou annulé, ses annonces et leurs notifications sont supprimées.
+- Les autres types de notification futurs ne sont pas supprimés par ce nettoyage.
+- Les identifiants `BIGINT` sont renvoyés sous forme de chaîne pour éviter les pertes de précision.
+- Les actions de lecture sont idempotentes.
+- Pour la cloche, interroger `GET /notifications/unread-count` toutes les 20 à 30 secondes.
+- Afficher les messages en texte brut, sans interprétation HTML, pour éviter les scripts injectés.
+- Lorsque `hasRoom` vaut `true` et `roomVisible` vaut `false`, afficher un compte à rebours jusqu’à `visibleAt`, puis recharger les annonces.
+- Lorsque `roomVisible` vaut `true`, afficher le `roomId` et `roomPassword` uniquement dans les vues autorisées.
 
 ### Catalogue
 
@@ -506,11 +685,16 @@ Utiliser le message fourni dans `error.message`; ne pas dépendre du texte exact
 3. Avec le jeton admin, créer un plan gratuit `POST /subscriptions/plans` (`priceAurea: 0`).
 4. Configurer un quota pour le type `Gratuit` existant (`typeId: 1`) via `PUT /subscriptions/plans/:id/quotas/1`.
 5. Créer/connecter des joueurs via les routes d’authentification; faire souscrire le créateur du tournoi à ce plan gratuit.
-6. Avec ce joueur, créer un tournoi gratuit (`typeId: 1`, `entryFeeAurea: 0`, `maxParticipants: 4`).
-7. Inscrire trois autres joueurs au tournoi. Ils n’ont pas besoin d’un abonnement pour participer; le créateur ne peut pas s’inscrire à son propre tournoi.
-8. Avec le jeton admin, attribuer les places `1`, `2`, `3` aux trois joueurs via `PUT /tournaments/:id/results/:userId`.
-9. Terminer avec `POST /tournaments/:id/finish`, puis vérifier `/tournaments/:id/winners` et `/ledger/me`.
-10. Tester un dépôt/retrait sur un environnement de test uniquement; vérifier les validations et remboursements avec un administrateur.
+6. Créer un compte Free Fire principal pour chaque joueur avec `POST /ff-accounts`.
+7. Avec ce joueur, créer un tournoi gratuit (`typeId: 1`, `entryFeeAurea: 0`, `maxParticipants: 4`).
+8. Inscrire trois autres joueurs au tournoi solo. Ils n’ont pas besoin d’un abonnement pour participer; le créateur ne peut pas s’inscrire à son propre tournoi.
+9. Tester séparément une équipe duo: créer l’équipe, inviter un joueur par pseudo, accepter l’invitation, puis inscrire l’équipe à un tournoi duo avec `POST /tournaments/:id/teams`.
+10. Avec le créateur ou un administrateur, envoyer une annonce avec `POST /tournaments/:id/announcements`.
+11. Vérifier `GET /notifications/unread-count`, `GET /notifications` et `GET /tournaments/:id/announcements` avec un participant.
+12. Vérifier qu’un non-participant reçoit `403` lors de la lecture des annonces.
+13. Avec le jeton admin, attribuer les places aux participants solo ou aux équipes, puis terminer avec `POST /tournaments/:id/finish`.
+14. Vérifier que les annonces ont disparu et que `/ledger/me` reste accessible.
+15. Tester un dépôt/retrait sur un environnement de test uniquement; vérifier les validations et remboursements avec un administrateur.
 
 Les appels ayant un effet financier ou irréversible doivent être testés uniquement sur une base de développement avec des comptes Mobile Money de test.
 
@@ -520,6 +704,9 @@ Les appels ayant un effet financier ou irréversible doivent être testés uniqu
 - Le rôle est vérifié côté serveur à chaque requête protégée; masquer un bouton dans l’interface ne remplace jamais ce contrôle.
 - Aucun solde ni mouvement comptable ne peut être modifié directement.
 - Les opérations d’argent et de tournoi passent par les fonctions métier transactionnelles définies dans PostgreSQL.
+- Les modifications de comptes FF, équipes, invitations et inscriptions sont également contrôlées par les fonctions et triggers PostgreSQL.
+- Les annonces utilisent les fonctions SQL pour contrôler les droits, l’anti-spam, la visibilité du room et le nettoyage en fin de tournoi.
+- Les notifications sont isolées par utilisateur et les identifiants `BIGINT` sont renvoyés sous forme de chaîne.
 - Les montants envoyés acceptent jusqu’à deux décimales; respecter les bornes renvoyées dans les types de tournoi.
 - Les routes de catalogue et de plans (données de configuration limitées) retournent encore des listes simples; les listes métier volumineuses sont paginées.
 - Le serveur n’active CORS que pour les origines configurées dans `CORS_ORIGINS`.

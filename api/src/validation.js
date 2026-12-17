@@ -43,6 +43,18 @@ export function stringField(body, key, { min = 1, max = 255, trim = true } = {})
     return normalized;
 }
 
+export function enumField(body, key, allowed) {
+    const value = stringField(body, key, { max: 20 });
+    if (!allowed.includes(value)) {
+        throw new ApiError(
+            400,
+            "invalid_field",
+            `${key} doit valoir : ${allowed.join(", ")}.`
+        );
+    }
+    return value;
+}
+
 export function numberField(body, key, { min = 0, integer = false } = {}) {
     const value = body[key];
     if (

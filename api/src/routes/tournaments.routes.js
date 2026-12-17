@@ -5,13 +5,15 @@ import { ApiError, notFound } from "../errors.js";
 import {
     participantDto,
     tournamentDto,
-    winnerDto
+    winnerDto,
+    announcementDto
 } from "../presenters.js";
 import { adminRequired, authRequired } from "../middleware/auth.js";
 import { paginatedResponse, paginationParams } from "../pagination.js";
 import {
     exactKeys,
     dateField,
+    enumField,
     moneyField,
     numberField,
     pathId,
@@ -22,6 +24,7 @@ export function createTournamentsRouter({
     tournamentRepository,
     participantRepository,
     winnerRepository,
+    announcementRepository,
     userRepository,
     jwtSecret
 }) {
@@ -58,9 +61,12 @@ export function createTournamentsRouter({
     router.post("/", authenticated, async (request, response) => {
         exactKeys(
             request.body,
-            ["typeId", "startAt", "entryFeeAurea", "maxParticipants"],
+            ["typeId", "startAt", "entryFeeAurea", "maxParticipants", "mode"],
             ["typeId", "startAt", "entryFeeAurea", "maxParticipants"]
         );
+        const mode = Object.hasOwn(request.body, "mode")
+            ? enumField(request.body, "mode", ["solo", "duo", "squad"])
+            : "solo";
         const tournament = new Tournois(
             null,
             numberField(request.body, "typeId", { min: 1, integer: true }),
@@ -69,7 +75,7 @@ export function createTournamentsRouter({
             moneyField(request.body, "entryFeeAurea"),
             numberField(request.body, "maxParticipants", { min: 2, integer: true })
         );
-        const id = await tournamentRepository.NouveauTournois(tournament);
+        const id = await tournamentRepository.NouveauTournois(tournament, mode);
         const created = await tournamentRepository.getTournoisById(id);
         return response.status(201).json({ data: tournamentDto(created) });
     });
@@ -93,19 +99,41 @@ export function createTournamentsRouter({
 
     router.post("/:id/participants", authenticated, async (request, response) => {
         const tournamentId = pathId(request.params.id, "tournamentId");
-        exactKeys(request.body, ["gameAccountId"], ["gameAccountId"]);
-        const participant = new Participe(
-            request.user.id,
-            tournamentId,
-            stringField(request.body, "gameAccountId", { max: 50 })
-        );
-        await participantRepository.NouveauParticipant(participant);
+        await participantRepository.NouveauParticipant(request.user.id, tournamentId);
         const created = await participantRepository.getParticipationAUnTournois(
             request.user.id,
             tournamentId
         );
         return response.status(201).json({ data: participantDto(created) });
     });
+
+    router.post("/:id/teams", authenticated, async (request, response) => {
+        const tournamentId = pathId(request.params.id, "tournamentId");
+        exactKeys(request.body, ["teamId"], ["teamId"]);
+        const teamId = numberField(request.body, "teamId", { min: 1, integer: true });
+        const players = await participantRepository.InscrireEquipe(
+            request.user.id,
+            tournamentId,
+            teamId
+        );
+        return response.status(201).json({
+            data: { teamId, players: Number(players) }
+        });
+    });
+
+    router.put(
+        "/:id/results/teams/:teamId",
+        authenticated,
+        adminRequired,
+        async (request, response) => {
+            const tournamentId = pathId(request.params.id, "tournamentId");
+            const teamId = pathId(request.params.teamId, "teamId");
+            exactKeys(request.body, ["placeId"], ["placeId"]);
+            const placeId = numberField(request.body, "placeId", { min: 1, integer: true });
+            await winnerRepository.AttribuerPlaceEquipe(tournamentId, teamId, placeId);
+            return response.status(204).end();
+        }
+    );
 
     router.get("/:id/winners", async (request, response) => {
         const tournamentId = pathId(request.params.id, "tournamentId");
@@ -157,6 +185,62 @@ export function createTournamentsRouter({
             return response.json({ data: { id, status: "annule" } });
         }
     );
+
+    router.post("/:id/announcements", authenticated, async (request, response) => {
+        const tournamentId = pathId(request.params.id, "tournamentId");
+        exactKeys(
+            request.body,
+            ["message", "matchAt", "roomId", "roomPassword", "visibleAt"],
+            ["message"]
+        );
+        const message = stringField(request.body, "message", { max: 500 });
+        const matchAt = Object.hasOwn(request.body, "matchAt")
+            ? dateField(request.body, "matchAt")
+            : null;
+        const roomId = Object.hasOwn(request.body, "roomId")
+            ? stringField(request.body, "roomId", { max: 30 })
+            : null;
+        const roomPassword = Object.hasOwn(request.body, "roomPassword")
+            ? stringField(request.body, "roomPassword", { max: 30 })
+            : null;
+        const visibleAt = Object.hasOwn(request.body, "visibleAt")
+            ? dateField(request.body, "visibleAt")
+            : null;
+        const id = await announcementRepository.Envoyer(
+            request.user.id,
+            tournamentId,
+            { message, matchAt, roomId, roomPassword, visibleAt }
+        );
+        return response.status(201).json({ data: { id } });
+    });
+
+    router.get("/:id/announcements", authenticated, async (request, response) => {
+        const tournamentId = pathId(request.params.id, "tournamentId");
+        const tournament = await tournamentRepository.getTournoisById(tournamentId);
+        if (!tournament) throw notFound("Tournoi");
+        if (
+            request.user.role !== "admin" &&
+            tournament.getIdCreateur() !== request.user.id
+        ) {
+            const participation =
+                await participantRepository.getParticipationAUnTournois(
+                    request.user.id,
+                    tournamentId
+                );
+            if (!participation) {
+                throw new ApiError(
+                    403,
+                    "forbidden",
+                    "Les annonces sont réservées aux participants."
+                );
+            }
+        }
+        const announcements = await announcementRepository.AnnoncesTournoi(
+            request.user.id,
+            tournamentId
+        );
+        return response.json({ data: announcements.map(announcementDto) });
+    });
 
     router.patch("/:id", authenticated, async (request, response) => {
         const id = pathId(request.params.id, "tournamentId");

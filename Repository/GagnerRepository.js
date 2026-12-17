@@ -71,6 +71,20 @@ export class GagnerRepository {
         }
     }
 
+    async AttribuerPlaceEquipe(idTournoi, idEquipe, idPlace) {
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            await connexion.query(
+                "SELECT attribuer_place_equipe($1, $2, $3)",
+                [idTournoi, idEquipe, idPlace]
+            );
+            return true;
+        } catch (error) {
+            console.error("Erreur AttribuerPlaceEquipe:", error.message);
+            throw error;
+        }
+    }
+
     async UpdateGagnant(idTournoi, idPlace, champs) {
         if (!Object.hasOwn(champs, "id_user")) return false;
         const pool = await this.#ConnexionBd.Connect();

@@ -60,20 +60,36 @@ export class ParticipeRepository {
         }
     }
 
-    async NouveauParticipant(participant) {
+    async NouveauParticipant(participant, idTournoi = null) {
         try {
             const connexion = await this.#ConnexionBd.Connect();
+            const idUser = idTournoi === null
+                ? participant.getIdUser()
+                : participant;
+            const tournamentId = idTournoi === null
+                ? participant.getIdTournoi()
+                : idTournoi;
             await connexion.query(
-                "SELECT inscrire_tournoi($1, $2, $3)",
-                [
-                    participant.getIdUser(),
-                    participant.getIdTournoi(),
-                    participant.getIdJeuFf()
-                ]
+                "SELECT inscrire_tournoi($1, $2)",
+                [idUser, tournamentId]
             );
             return true;
         } catch (error) {
             console.error("Erreur NouveauParticipant:", error.message);
+            throw error;
+        }
+    }
+
+    async InscrireEquipe(idChef, idTournoi, idEquipe) {
+        try {
+            const connexion = await this.#ConnexionBd.Connect();
+            const { rows } = await connexion.query(
+                "SELECT inscrire_equipe_tournoi($1, $2, $3) AS nb",
+                [idChef, idTournoi, idEquipe]
+            );
+            return rows[0].nb;
+        } catch (error) {
+            console.error("Erreur InscrireEquipe:", error.message);
             throw error;
         }
     }
@@ -106,7 +122,8 @@ export class ParticipeRepository {
             row.id_jeu_ff,
             row.id_place,
             row.gain_aurea,
-            row.created_at
+            row.created_at,
+            row.id_equipe
         );
     }
 }

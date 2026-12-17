@@ -9,6 +9,7 @@ export class Tournois {
     #created_at;
     #gain_createur;
     #commission_plateforme;
+    #mode;
 
     constructor(
         id_tournoi = null,
@@ -20,7 +21,8 @@ export class Tournois {
         statut = "ouvert",
         created_at = null,
         gain_createur = 0,
-        commission_plateforme = 0
+        commission_plateforme = 0,
+        mode = "solo"
     ) {
         this.#id_tournoi = id_tournoi;
         this.#id_type = id_type;
@@ -32,6 +34,7 @@ export class Tournois {
         this.#created_at = created_at;
         this.#gain_createur = gain_createur;
         this.#commission_plateforme = commission_plateforme;
+        this.#mode = mode;
     }
 
     getIdTournoi() { return this.#id_tournoi; }
@@ -54,6 +57,8 @@ export class Tournois {
     setGainCreateur(value) { this.#gain_createur = value; }
     getCommissionPlateforme() { return this.#commission_plateforme; }
     setCommissionPlateforme(value) { this.#commission_plateforme = value; }
+    getMode() { return this.#mode; }
+    setMode(value) { this.#mode = value; }
 
     getIdTournois() { return this.#id_tournoi; }
     setIdTournois(value) { this.#id_tournoi = value; }

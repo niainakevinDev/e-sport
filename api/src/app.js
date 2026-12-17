@@ -10,6 +10,10 @@ import { createCatalogRouter } from "./routes/catalog.routes.js";
 import { createParametersRouter } from "./routes/parameters.routes.js";
 import { createSubscriptionsRouter } from "./routes/subscriptions.routes.js";
 import { createAdminRouter } from "./routes/admin.routes.js";
+import { createFfAccountsRouter } from "./routes/ff-accounts.routes.js";
+import { createTeamsRouter } from "./routes/teams.routes.js";
+import { createTeamInvitationsRouter } from "./routes/team-invitations.routes.js";
+import { createNotificationsRouter } from "./routes/notifications.routes.js";
 
 export function createApp({ repositories, jwtSecret, checkDatabase }) {
     if (typeof jwtSecret !== "string" || Buffer.byteLength(jwtSecret) < 32) {
@@ -65,7 +69,11 @@ export function createApp({ repositories, jwtSecret, checkDatabase }) {
                 "/api/v1/catalog",
                 "/api/v1/parameters",
                 "/api/v1/subscriptions",
-                "/api/v1/admin"
+                "/api/v1/admin",
+                "/api/v1/ff-accounts",
+                "/api/v1/teams",
+                "/api/v1/team-invitations",
+                "/api/v1/notifications"
             ]
         }
     }));
@@ -104,6 +112,22 @@ export function createApp({ repositories, jwtSecret, checkDatabase }) {
         jwtSecret
     }));
     app.use("/api/v1/admin", createAdminRouter({
+        ...repositories,
+        jwtSecret
+    }));
+    app.use("/api/v1/ff-accounts", createFfAccountsRouter({
+        ...repositories,
+        jwtSecret
+    }));
+    app.use("/api/v1/teams", createTeamsRouter({
+        ...repositories,
+        jwtSecret
+    }));
+    app.use("/api/v1/team-invitations", createTeamInvitationsRouter({
+        ...repositories,
+        jwtSecret
+    }));
+    app.use("/api/v1/notifications", createNotificationsRouter({
         ...repositories,
         jwtSecret
     }));

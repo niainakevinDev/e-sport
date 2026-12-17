@@ -4,6 +4,7 @@ import { ConnexionBd, fermerConnexionBd } from "../../ConnexionBd/ConnexionBd.js
 import {
     AuthRepository,
     AbonnementRepository,
+    CompteFFRepository,
     AdminDashboardRepository,
     ComptePlateformeRepository,
     DepotRepository,
@@ -11,17 +12,24 @@ import {
     LivreCompteRepository,
     ParametreRepository,
     PlanAbonnementRepository,
+    AnnonceRepository,
+    NotificationRepository,
     ParticipeRepository,
     PlaceRepository,
     RetraitRepository,
     TournoisRepository,
     TypeTournoisRepository,
-    UtilisateurRepository
+    UtilisateurRepository,
+    EquipeRepository
 } from "../../Repository/index.js";
 
 function createRepositories() {
     return {
         authRepository: new AuthRepository(),
+        announcementRepository: new AnnonceRepository(),
+        notificationRepository: new NotificationRepository(),
+        compteFfRepository: new CompteFFRepository(),
+        equipeRepository: new EquipeRepository(),
         subscriptionRepository: new AbonnementRepository(),
         adminDashboardRepository: new AdminDashboardRepository(),
         planRepository: new PlanAbonnementRepository(),

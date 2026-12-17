@@ -14,3 +14,7 @@ export { ParametreRepository } from "./ParametreRepository.js";
 export { PlanAbonnementRepository } from "./PlanAbonnementRepository.js";
 export { AbonnementRepository } from "./AbonnementRepository.js";
 export { AdminDashboardRepository } from "./AdminDashboardRepository.js";
+export { CompteFFRepository } from "./CompteFFRepository.js";
+export { EquipeRepository } from "./EquipeRepository.js";
+export { AnnonceRepository } from "./AnnonceRepository.js";
+export { NotificationRepository } from "./NotificationRepository.js";
